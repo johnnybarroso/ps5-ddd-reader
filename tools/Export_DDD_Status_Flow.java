@@ -99,7 +99,7 @@ public class Export_DDD_Status_Flow extends GhidraScript {
             out(writer, "READ-ONLY. No device IOCTLs are executed; program bytes are not changed.");
 
             for (int i = 0; i < TARGETS.length; i++) {
-                monitor.checkCanceled();
+                monitor.checkCancelled();
                 String hex = TARGETS[i][0];
                 Address a = currentProgram.getAddressFactory().getDefaultAddressSpace()
                     .getAddress(Long.parseLong(hex, 16));
