@@ -1,6 +1,9 @@
-# PS5 DDD Status Flow Audit - Ghidra Jython script
+# PS5 DDD Status Flow Audit - Ghidra Python script
 # Read-only: exports decompilation, signatures, references and instruction windows.
 # It does NOT patch the program, execute PS5 IOCTLs, or modify the input ELF.
+#
+# Compatible with modern Ghidra Python scripting (PyGhidra).
+# Run with the SceShellCore ELF open in the CodeBrowser.
 
 from ghidra.app.decompiler import DecompInterface
 from java.io import BufferedWriter, FileWriter
@@ -19,7 +22,7 @@ TARGETS = [
 ]
 
 def addr(s):
-    return currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(long(s, 16))
+    return currentProgram.getAddressFactory().getDefaultAddressSpace().getAddress(int(s, 16))
 
 def line(w, value=""):
     w.write(str(value))
@@ -40,7 +43,7 @@ def xrefs(w, a):
         src = ref.getFromAddress()
         fn = fn_for(src)
         name = fn.getName() if fn is not None else "<no function>"
-        line(w, "  0x%s | %s | %s" % (src, name, ref.getReferenceType()))
+        line(w, "  %s | %s | %s" % (src, name, ref.getReferenceType()))
     if n == 0:
         line(w, "  <no references>")
 
@@ -65,16 +68,18 @@ def main():
     out = askFile("Save DDD status-flow audit", "Save")
     if out is None:
         return
+
     writer = BufferedWriter(FileWriter(out))
     decomp = DecompInterface()
-    decomp.openProgram(currentProgram)
     try:
+        decomp.openProgram(currentProgram)
         line(writer, "PS5 DDD STATUS FLOW AUDIT")
         line(writer, "Program: %s" % currentProgram.getName())
         line(writer, "Language: %s" % currentProgram.getLanguageID())
         line(writer, "Compiler: %s" % currentProgram.getCompilerSpec().getCompilerSpecID())
         line(writer, "Image base: %s" % currentProgram.getImageBase())
         line(writer, "READ-ONLY REPORT. No program modification or device operation is performed.")
+
         for address_text, description in TARGETS:
             monitor.checkCanceled()
             a = addr(address_text)
@@ -98,19 +103,22 @@ def main():
                         line(writer, "--- DECOMPILATION ---")
                         line(writer, result.getDecompiledFunction().getC())
                     else:
-                        line(writer, "Decompilation incomplete: %s" % (result.getErrorMessage() if result is not None else "no result"))
+                        error = result.getErrorMessage() if result is not None else "no result"
+                        line(writer, "Decompilation incomplete: %s" % error)
                 except Exception as exc:
                     line(writer, "Decompilation exception: %s" % exc)
             line(writer, "--- INSTRUCTIONS ---")
             instructions(writer, a)
+
         line(writer)
         line(writer, "END OF REPORT")
     finally:
         try:
             decomp.dispose()
-        except:
+        except Exception:
             pass
         writer.close()
+
     println("DDD status-flow audit written to: %s" % out.getAbsolutePath())
 
 main()
