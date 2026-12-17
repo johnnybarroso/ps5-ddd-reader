@@ -170,3 +170,24 @@ The export also confirms that `FUN_01959b10` and `FUN_01959170` are short indire
 ### Next ABI verification gate
 
 Before writing a status-only ELF, verify the unknown first 4-byte field and tail padding against an authoritative target-driver definition or another fully initialized caller. The report is static evidence only: it did not execute `0xC0284401` or `0xC0284406` and did not establish the driver's response when the certificate pointer is NULL.
+
+## Correction to the v3 argument-offset interpretation
+
+The pointer in RDX at the IOCTL call is `RBP-0x148`. Ghidra's `VariableStorage` stack offsets are relative to the function-entry stack pointer, while the assembly operands are relative to RBP. Since the prologue establishes `RBP = entry_RSP - 8`, the address `RBP-0x148` is exactly Ghidra `Stack[-0x150]`, i.e. the start of `local_150`. The correct 0x28-byte argument layout therefore remains the layout from the deep-audit stack-storage table, not the alternate pointer-relative mapping in the immediately preceding v3 note.
+
+| Argument offset | Ghidra local | Field observation |
+|---:|---|---|
+| `0x00` | `local_150[4]` | First 32-bit field; not explicitly assigned in the observed status/nonce call sites |
+| `0x04` | `local_14c` | 32-bit input/certificate length; zero for nonce request, certificate length for status query |
+| `0x08` | `local_148` | Input/certificate pointer; NULL for nonce request, certificate buffer or NULL for status query |
+| `0x10` | `local_140` | 32-bit output length; 0x10 for nonce, 4 for status |
+| `0x14` | alignment gap | 4 bytes of padding before the next pointer |
+| `0x18` | `local_138` | Output pointer; nonce buffer for 0x4401, status destination for 0x4406 |
+| `0x20` | `local_130` | 32-bit ioctl result written/read by ShellCore |
+| `0x24` | tail padding | 4 bytes; total structure size 0x28 |
+
+Machine-code cross-check: at the 0xC0284401 call, RDX is loaded with `RBP-0x148`; the following stores initialize `local_14c=0`, `local_148=NULL`, `local_140=0x10`, and `local_138=&nonceBuffer`. At the 0xC0284406 call, the same base is passed, then `local_14c` receives the certificate length, `local_148` receives the certificate pointer (or NULL), `local_140=4`, and `local_138` receives the caller's status pointer. `local_130` is read as the ioctl result after each call.
+
+The first 32-bit field at offset 0 is not assigned in the shown call-site sequences. Do not assume it should be populated with zero or any guessed value; determine whether it is reserved, an in/out field, or intentionally unspecified by comparing additional callers and, ideally, the kernel-side DDD ioctl implementation. The previous v3 paragraph describing the structure as beginning at argument offset 0 with `local_148` was incorrect and is superseded by this section.
+
+The registration nonce path `FUN_00a8dd30` also uses IOCTL `0xC0284401` with the same field sequence, providing an additional caller for cross-checking. The next investigation should examine that complete function and the second call site to the status wrapper at `0x003C709A`.
