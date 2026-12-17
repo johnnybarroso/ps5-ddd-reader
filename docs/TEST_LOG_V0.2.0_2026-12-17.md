@@ -34,8 +34,20 @@ The SDK's `kernel_get_fw_version()` reads the `sdk_ps5_ver` field from `Sce_Proc
 - It does not establish that the drive can read game discs or movie media.
 - It does not pair/unpair, register, alter persistent state, or bypass authorization.
 
-## Next validation
+## Operational constraint supplied by the user
 
-Use the PS5's normal on-screen setup flow with the console connected to the Internet, as required by Sony for initial pairing of the detachable drive. Record any on-screen error or prompt. After successful official pairing, rerun v0.2.0 and expect the status to change; then separately test a known-good PS5 game disc, PS4 game disc, and movie disc.
+The console is intentionally kept on its current jailbreak-compatible firmware family (reported 13.40). The user uses a DNS configuration referred to as "DNS do Sonic" to prevent an accidental system update and does not want the console to contact Sony's pairing/update infrastructure during this project. Do not instruct the user to disable this protection, initiate online pairing, or accept a system update.
 
-Official setup guide: https://www.playstation.com/en-us/support/hardware/ps5-disc-drive-set-up/
+Sony's standard setup documentation states that Internet access is required for the initial official pairing of the detachable drive. This means the project's requested offline objective is separate from the standard supported setup path.
+
+## Next engineering work
+
+Continue with static analysis and read-only diagnostics of the local registration flow:
+- Trace how `FUN_00a8dd30` obtains the nonce and drive certificate.
+- Trace the request/response structures around `FUN_00a8e130` and `FUN_00a8e1c0`.
+- Map which state is generated locally, which state is provided by the service, and which state is persisted by the console.
+- Do not modify pairing storage or synthesize authentication material during this analysis.
+
+The next hardware test should remain offline and limited to diagnostics until a safe, legitimate authorization route is established.
+
+Official setup documentation (reference only; not the selected test path): https://www.playstation.com/en-us/support/hardware/ps5-disc-drive-set-up/
