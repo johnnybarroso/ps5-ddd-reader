@@ -1,5 +1,5 @@
 // PS5 DDD Status Flow Audit - Ghidra 12.2 native Java script.
-// Read-only static analysis: does not invoke device IOCTLs or modify the program.
+// Read-only static analysis; does not invoke device IOCTLs or modify the program.
 // @author PS5 DDD Research
 // @category PS5.DDD
 // @menupath Tools.PS5 DDD.Export Status Flow
@@ -88,6 +88,7 @@ public class Export_DDD_Status_Flow extends GhidraScript {
 
         DecompInterface decompiler = new DecompInterface();
         BufferedWriter writer = null;
+        int completedTargets = 0;
         try {
             writer = new BufferedWriter(new FileWriter(report, false));
             decompiler.openProgram(currentProgram);
@@ -97,43 +98,63 @@ public class Export_DDD_Status_Flow extends GhidraScript {
             out(writer, "Compiler: " + currentProgram.getCompilerSpec().getCompilerSpecID());
             out(writer, "Image base: " + currentProgram.getImageBase());
             out(writer, "READ-ONLY. No device IOCTLs are executed; program bytes are not changed.");
+            out(writer, "Targets configured: " + TARGETS.length);
+            writer.flush();
 
             for (int i = 0; i < TARGETS.length; i++) {
-                monitor.checkCancelled();
                 String hex = TARGETS[i][0];
-                Address a = currentProgram.getAddressFactory().getDefaultAddressSpace()
-                    .getAddress(Long.parseLong(hex, 16));
-                Function f = functionAt(a);
                 out(writer, "");
                 out(writer, "============================================================");
-                out(writer, "TARGET 0x" + hex + " | " + TARGETS[i][1]);
+                out(writer, "TARGET " + (i + 1) + "/" + TARGETS.length + " 0x" + hex + " | " + TARGETS[i][1]);
+                writer.flush();
 
-                if (f == null) {
-                    out(writer, "Function not defined at or containing this address.");
-                }
-                else {
-                    out(writer, "Name: " + f.getName());
-                    out(writer, "Entry: " + f.getEntryPoint());
-                    out(writer, "Body: " + f.getBody());
-                    out(writer, "Calling convention: " + f.getCallingConventionName());
-                    out(writer, "Signature: " + f.getSignature());
-                    references(writer, f.getEntryPoint());
-                    DecompileResults result = decompiler.decompileFunction(f, 90, monitor);
-                    if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
-                        out(writer, "DECOMPILATION:");
-                        out(writer, result.getDecompiledFunction().getC());
+                try {
+                    Address a = currentProgram.getAddressFactory().getDefaultAddressSpace()
+                        .getAddress(Long.parseLong(hex, 16));
+                    if (a == null) {
+                        out(writer, "Address is not valid in the default address space.");
+                        writer.flush();
+                        continue;
+                    }
+
+                    Function f = functionAt(a);
+                    if (f == null) {
+                        out(writer, "Function not defined at or containing this address.");
                     }
                     else {
-                        out(writer, "Decompilation incomplete: " +
-                            (result == null ? "no result" : result.getErrorMessage()));
+                        out(writer, "Name: " + f.getName());
+                        out(writer, "Entry: " + f.getEntryPoint());
+                        out(writer, "Body: " + f.getBody());
+                        out(writer, "Calling convention: " + f.getCallingConventionName());
+                        out(writer, "Signature: " + f.getSignature());
+                        references(writer, f.getEntryPoint());
+
+                        DecompileResults result = decompiler.decompileFunction(f, 90, monitor);
+                        if (result != null && result.decompileCompleted() && result.getDecompiledFunction() != null) {
+                            out(writer, "DECOMPILATION:");
+                            out(writer, result.getDecompiledFunction().getC());
+                        }
+                        else {
+                            out(writer, "Decompilation incomplete: " +
+                                (result == null ? "no result" : result.getErrorMessage()));
+                        }
                     }
+                    instructions(writer, a);
+                    completedTargets++;
                 }
-                instructions(writer, a);
+                catch (Exception targetError) {
+                    out(writer, "TARGET ERROR: " + targetError.toString());
+                    printerr("DDD audit target 0x" + hex + " failed: " + targetError.toString());
+                }
+                writer.flush();
             }
+
             out(writer, "");
+            out(writer, "Targets processed: " + completedTargets + "/" + TARGETS.length);
             out(writer, "END OF REPORT");
             writer.flush();
             println("DDD audit saved: " + report.getAbsolutePath());
+            println("Targets processed: " + completedTargets + "/" + TARGETS.length);
         }
         catch (Exception e) {
             printerr("DDD audit failed: " + e.toString());
