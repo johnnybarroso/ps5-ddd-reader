@@ -40,10 +40,10 @@ public class Export_DDD_SERVER_URL_PROVENANCE_CLOSURE_AUDIT_V19 extends GhidraSc
             line("Limitations: no full alias/points-to analysis, symbolic execution, or proof of absence of all writers.");
 
             section("1. ADDRESS-BASED FUNCTION RESOLUTION");
-            inspectAddress("0x00607F50", 1800);
-            inspectAddress("0x008460A0", 1800);
-            inspectAddress("0x003C79A0", 1800);
-            inspectAddress("0x003C79BD", 120);
+            inspectAddress("00607F50", 1800);
+            inspectAddress("008460A0", 1800);
+            inspectAddress("003C79A0", 1800);
+            inspectAddress("003C79BD", 120);
 
             section("2. EXACT STRING AND CONFIGURATION DATA");
             String[] needles = {"SERVER_URL","NET_FILE_PATH","m_config.SERVER_URL","ServerRequest",
