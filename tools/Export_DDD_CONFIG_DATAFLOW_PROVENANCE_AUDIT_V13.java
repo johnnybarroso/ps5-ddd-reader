@@ -184,7 +184,7 @@ public class Export_DDD_CONFIG_DATAFLOW_PROVENANCE_AUDIT_V13 extends GhidraScrip
         if (count >= 500) out.println("  <references truncated>");
     }
 
-    private void dumpOffsetCandidates(PrintWriter out) {
+    private void dumpOffsetCandidates(PrintWriter out) throws Exception {
         InstructionIterator it = currentProgram.getListing().getInstructions(true);
         int hits = 0;
         final int MAX_HITS = 12000;
