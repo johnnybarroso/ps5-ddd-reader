@@ -2,6 +2,7 @@
 // Ghidra 12.2 compatible; avoids the PyGhidra/JPype bridge entirely.
 // READ-ONLY: does not modify the program, invoke device IOCTLs, or contact the PS5.
 
+import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
