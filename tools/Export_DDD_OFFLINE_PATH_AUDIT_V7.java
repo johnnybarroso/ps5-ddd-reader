@@ -27,8 +27,7 @@ public class Export_DDD_OFFLINE_PATH_AUDIT_V7 extends GhidraScript {
         "003820b0", // helper reached from the V6 CheckNetworkState-labelled routine
         "003c7cc0", // helper called during the DDD status/pairing flow
         "003c68c0", // pairing-client initialization helper
-        "003c7cc0", // retain explicit second reference in report target index
-        "003c8210", // nearby helper candidate; exported only if a function starts here
+        "003c8410", // routine labelled CheckNetworkState in the V6 decompilation
         "003be720", // DDD emulation result gate from V6
         "003c8bd0", // authenticated HTTP ServerRequest from V5/V6
         "00a8e460", // DDD status wrapper (read-only status path)
