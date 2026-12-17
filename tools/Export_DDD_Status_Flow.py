@@ -1,3 +1,4 @@
+# @runtime PyGhidra
 # PS5 DDD Status Flow Audit - Ghidra Python script
 # Read-only: exports decompilation, signatures, references and instruction windows.
 # It does NOT patch the program, execute PS5 IOCTLs, or modify the input ELF.
