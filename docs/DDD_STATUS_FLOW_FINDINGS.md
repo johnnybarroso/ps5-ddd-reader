@@ -141,3 +141,32 @@ The same audit reconfirms that `FUN_00a8e460` attempts `FUN_00a8de80` after obta
 Therefore the CAM/SCSI path is not a prerequisite for the basic DDD status query as ShellCore implements it. It is an optional certificate-enrichment step for `0xC0284406`. The next minimal payload investigation should focus first on reproducing the nonce + status IOCTL sequence with a zero-length/NULL certificate, after fully verifying the 0x28-byte argument layout, including its first dword and any required initialization. Do not start with CAM or registration. A later enhanced query can add the validated CAM certificate path.
 
 The audit remains static: it executed no IOCTLs and changed no program bytes. None of these findings is evidence that a standalone payload has queried status or paired the drive.
+
+## IOCTL ABI audit v3 — argument base and status-query decision
+
+The user's Ghidra export `DDD_IOCTL_ABI_V3.txt` provides an important machine-code cross-check for `FUN_00a8e460`.
+
+Immediately before the `0xC0284401` ioctl call, the third argument is passed in RDX as `RBP-0x148`. Relative to that actual pointer value, the audited instructions show:
+- `arg+0x04`: 32-bit zero.
+- `arg+0x08`: 64-bit zero.
+- `arg+0x10`: 32-bit `0x10` (16-byte nonce output length).
+- `arg+0x18`: pointer to the 16-byte nonce buffer.
+- `arg+0x20`: 32-bit result slot read after ioctl.
+- `arg+0x00` and the remaining padding bytes are not conclusively initialized/defined by the exported instruction window.
+
+For the subsequent `0xC0284406` call, RDX is again `RBP-0x148`, and the observed writes are:
+- `arg+0x04`: certificate length (`0xE0` after successful retrieval, otherwise zero).
+- `arg+0x08`: certificate pointer (real certificate buffer, or NULL after retrieval failure).
+- `arg+0x10`: 32-bit status output length `4`.
+- `arg+0x18`: caller's 32-bit status output pointer.
+- `arg+0x20`: 32-bit result slot read after ioctl.
+
+This is an instruction-derived mapping relative to the pointer actually passed in RDX. It deliberately does not assign a semantic name or value to `arg+0x00`; the Ghidra local-variable names/storage annotations are not fully consistent with the explicit pointer calculation, so the pointer-relative disassembly is the safer reference. The ioctl size encoding is 0x28 bytes, leaving an additional 4-byte tail after the result slot. Do not assume either unknown region may safely contain arbitrary data or that zero-initialization is accepted until the driver-side contract is confirmed.
+
+The branch after certificate retrieval confirms that when the SCSI/certificate operation fails, ShellCore sets the certificate pointer to NULL and length to zero but still reaches `0xC0284406`, provided the caller supplied a non-NULL status output pointer. On success it passes the 0xE0-byte certificate. Therefore the basic status-query path can be investigated without implementing CAM first, while the certificate remains an optional enrichment step.
+
+The export also confirms that `FUN_01959b10` and `FUN_01959170` are short indirection stubs through global function pointers (the actual open/ioctl implementations are dynamically bound). `FUN_00a8e710` opens the CAM device path `/dev/cd0` through the CAM path-resolution helpers. The full `FUN_0159bb10` open flow runs further CAM inquiries; this is avoidable for the first status-only experiment because the DDD status wrapper already contains the NULL-certificate fallback.
+
+### Next ABI verification gate
+
+Before writing a status-only ELF, verify the unknown first 4-byte field and tail padding against an authoritative target-driver definition or another fully initialized caller. The report is static evidence only: it did not execute `0xC0284401` or `0xC0284406` and did not establish the driver's response when the certificate pointer is NULL.
