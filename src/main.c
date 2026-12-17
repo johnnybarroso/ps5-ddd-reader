@@ -1,9 +1,9 @@
 /*
- * PS5 DDD Reader — status diagnostic beta v0.2.0
+ * PS5 DDD Reader — read-only status probe v0.3.0
  *
  * Scope:
  * - Opens /dev/ddd.
- * - Performs the read-only pairing-status query (IOCTL 0xC0284406).
+ * - Performs nonce acquisition (0xC0284401) followed by the read-only status query (0xC0284406).
  * - Reports syscall errors, driver result and pairing state.
  *
  * This is NOT a pairing/activation payload. It does not register/unpair a
@@ -28,6 +28,7 @@ typedef struct {
 
 extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
 
+#define DDD_GET_NONCE 0xC0284401UL
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
 
 /*
@@ -100,6 +101,22 @@ static int prepare_device_access(char *error, size_t error_size)
     return 0;
 }
 
+static int query_nonce(int fd, uint8_t nonce[16], uint32_t *driver_result_out, int *saved_errno)
+{
+    ddd_ioctl_arg_t arg;
+    int rc;
+    memset(&arg, 0, sizeof(arg));
+    arg.input_size = 0;
+    arg.input_buffer = NULL;
+    arg.output_size = 16;
+    arg.output_buffer = nonce;
+    errno = 0;
+    rc = ioctl(fd, DDD_GET_NONCE, &arg);
+    *saved_errno = rc < 0 ? errno : 0;
+    *driver_result_out = arg.driver_result;
+    return rc;
+}
+
 static int query_pairing_status(int fd, uint32_t *status_out,
                                 uint32_t *driver_result_out, int *saved_errno)
 {
@@ -136,6 +153,7 @@ int main(void)
     char message[1024];
     char access_error[160] = {0};
     const uint32_t firmware = kernel_get_fw_version();
+    uint8_t nonce[16] = {0};
     uint32_t pairing_status = UINT32_MAX;
     uint32_t driver_result = UINT32_MAX;
     int ioctl_errno = 0;
@@ -147,7 +165,7 @@ int main(void)
 
     if (prepare_device_access(access_error, sizeof(access_error)) != 0) {
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.2.0: access preparation failed: %s", access_error);
+                       "DDD v0.3.0: access preparation failed: %s", access_error);
         (void)printf("%s\n", message);
         notify_user(message);
         return 1;
@@ -157,19 +175,32 @@ int main(void)
     if (fd < 0) {
         const int err = errno;
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.2.0: open /dev/ddd failed: errno=%d (%s)",
+                       "DDD v0.3.0: open /dev/ddd failed: errno=%d (%s)",
                        err, strerror(err));
         (void)printf("%s\n", message);
         notify_user(message);
         return 1;
     }
 
+    rc = query_nonce(fd, nonce, &driver_result, &ioctl_errno);
+    if (rc < 0 || driver_result != 0) {
+        const int e = ioctl_errno;
+        (void)close(fd);
+        (void)snprintf(message, sizeof(message),
+                       "DDD v0.3.0: nonce ioctl failed: rc=%d errno=%d (%s) driver=0x%08x",
+                       rc, e, e ? strerror(e) : "none", driver_result);
+        (void)printf("%s\\n", message);
+        notify_user(message);
+        return 1;
+    }
+
+    driver_result = UINT32_MAX;
     rc = query_pairing_status(fd, &pairing_status, &driver_result, &ioctl_errno);
     (void)close(fd);
 
     if (rc < 0) {
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.2.0: status ioctl failed: errno=%d (%s)",
+                       "DDD v0.3.0: status ioctl failed: errno=%d (%s)",
                        ioctl_errno, strerror(ioctl_errno));
         (void)printf("%s\n", message);
         notify_user(message);
@@ -178,7 +209,7 @@ int main(void)
 
     if (driver_result != 0) {
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.2.0: driver returned 0x%08x", driver_result);
+                       "DDD v0.3.0: driver returned 0x%08x", driver_result);
         (void)printf("%s\n", message);
         notify_user(message);
         return 1;
@@ -186,7 +217,7 @@ int main(void)
 
     if (pairing_status > 6) {
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.2.0: invalid status value 0x%08x", pairing_status);
+                       "DDD v0.3.0: invalid status value 0x%08x", pairing_status);
         (void)printf("%s\n", message);
         notify_user(message);
         return 1;
