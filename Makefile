@@ -7,8 +7,8 @@ endif
 
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 
-ELF := DDD_Probe_v0.1.0.elf
-CFLAGS := -Wall -Wextra -Werror -O2
+ELF := DDD_Status_v0.2.0.elf
+CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
 all: $(ELF)
@@ -17,7 +17,7 @@ $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f $(ELF)
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.2.0.elf
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
