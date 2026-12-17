@@ -1,37 +1,41 @@
 # PS5 DDD Reader
 
-**Current version: v0.1.0 — read-only diagnostic probe.**
+**Current version: v0.2.0 — status diagnostic beta.**
 
-This repository is a focused research project for the PS5 detachable disc drive (DDD). The first payload checks whether the console process can open two device nodes:
+This repository investigates the PS5 detachable disc drive (DDD). The v0.2.0 payload:
+- prepares the payload process credentials using the PS5 Payload SDK helpers;
+- opens `/dev/ddd`;
+- issues the read-only pairing-status query `0xC0284406`;
+- checks the ioctl return, the driver's result field, and the returned 32-bit status;
+- displays the status and firmware code in a system notification.
 
-- `/dev/ddd`
-- `/dev/cd0`
-
-It reports the result through a system notification.
+The seven decoded values are `PAIRED`, `PAIRED_TO_ANOTHER`, `NOT_PAIRED`, `REGISTER_INCOMPLETE`, `DELETE_INCOMPLETE`, `FACTORY_PAIRED`, and `FACTORY_PAIRED_TO_ANOTHER`.
 
 ## Important scope
 
-This first version is a diagnostic probe, **not a pairing or activation payload**. It does not pair or unpair the drive, issue SBL/DDD registration or deletion ioctls, write persistent state, patch ShellCore, generate certificates or tokens, or contact Sony services. Opening a device node does not prove that a drive is paired or fully operational.
+**v0.2.0 is a diagnostic beta, not a drive activation or media-playback payload.** It does not pair or unpair a drive, submit registration/deletion requests, forge certificates or tokens, patch ShellCore, write persistent pairing state, or emulate Sony services. A reported `PAIRED` state is not proof that game discs or movies can be read.
+
+The argument structure is 0x28 bytes and uses the offsets reconstructed from the supplied ShellCore disassembly. The first DWORD is initialized to zero, consistent with the independent public status-query implementation. Its kernel-side semantics have not been independently verified for every firmware.
 
 ## Build
 
-Install the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk), then build:
+Install the [PS5 Payload SDK](https://github.com/ps5-payload-dev/sdk), then run:
 
 ```sh
 export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
 make clean all
 ```
 
-The expected output is `DDD_Probe_v0.1.0.elf`.
+Expected output: `DDD_Status_v0.2.0.elf`.
 
 ## GitHub Actions
 
-A push to `main` builds the ELF and uploads it as an Actions artifact. A pushed version tag (for example `v0.1.0`) builds the ELF and attaches it to a GitHub Release.
+A push to `main` builds the ELF and uploads it as an Actions artifact. The v0.2.0 diagnostic pre-release is published by the release workflow when its commit condition is met.
 
 ## Run on console
 
-A compatible PS5 ELF loader must already be running. This project does not exploit the console or start a loader.
+A compatible PS5 ELF loader must already be running. This repository does not provide or install a loader. Run the payload on the target console and record the complete notification and console output.
 
 ## Validation status
 
-The workflow is configured to compile the ELF in GitHub Actions. The payload must still be tested on a physical PS5 before it can be considered hardware-validated.
+A successful GitHub Actions build establishes that the source compiles against the configured PS5 Payload SDK. It does not establish runtime compatibility or successful IOCTL execution on a physical console. Hardware validation is still required, including on the target firmware.
