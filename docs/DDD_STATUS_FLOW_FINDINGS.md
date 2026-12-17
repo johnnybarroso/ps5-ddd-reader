@@ -47,3 +47,44 @@ Do not publish a standalone status-query ELF yet. The read-only probe establishe
 ## Console evidence
 
 The user's `DDD Probe v0.1.0` notification reported `OPEN_OK (read-only)` for both `/dev/ddd` and `/dev/cd0`. This proves only that those device nodes were openable by the probe in that tested environment. No status IOCTL or certificate read has yet been executed by the standalone payload.
+
+
+## Deep-audit v1: shared ioctl argument layout
+
+The follow-up Ghidra variable-storage export confirms that the stack-backed argument passed to the DDD ioctl wrappers occupies 0x28 bytes. For `FUN_00a8e460`, the observable offsets relative to the argument base are:
+
+| Offset | Decompiled local | Observed use |
+|---:|---|---|
+| `0x00` | `local_150[4]` | 4-byte field; value not explicitly established by this decompilation |
+| `0x04` | `local_14c` | 32-bit length field |
+| `0x08` | `local_148` | pointer field |
+| `0x10` | `local_140` | 32-bit length field |
+| `0x14` | alignment gap | 4 bytes before next 8-byte pointer |
+| `0x18` | `local_138` | pointer field |
+| `0x20` | `local_130` | 32-bit result/status returned by the ioctl |
+| `0x24` | tail padding | total ioctl argument size is 0x28 |
+
+In the `0xC0284401` call, the visible assignments set `local_138 = &nonceBuffer`, `local_140 = 0x10`, and the pointer/length fields at offsets `0x08`/`0x04` to null/zero. In the later `0xC0284406` call, the visible assignments set `local_138 = callerStatusPointer`, `local_140 = 4`, `local_148 = certificateBuffer`, and `local_14c = 0xE0`. This supports a shared 0x28-byte argument envelope with direction-dependent fields; it does not yet establish the semantic name or required initialization of offset `0x00`.
+
+The 0x28-byte argument layout is an observation from the specific audited ShellCore build, not yet an approved public ABI. Before use in a payload, confirm the first dword, padding, and exact native pointer types against disassembly and kernel-side handling. The CCB/transport path remains a separate prerequisite.
+
+## Deep-audit v1: registration argument sizes
+
+The registration wrapper `FUN_00a8e130` visibly supplies:
+- certificate pointer and length `0xE0`;
+- request output pointer;
+- request output capacity `400` bytes;
+- IOCTL `0xC0284402`.
+
+The response validator `FUN_00a8e1c0` uses IOCTL `0xC0284403` and a response structure size of `0x160` (352 bytes). The deletion wrapper `FUN_00a8e2a0` uses `0xC0284404` and a `0x110`-byte request structure. These are separate operations; status diagnostics must not call the deletion path.
+
+## Remaining low-level transport audit
+
+The deep audit identifies the private CAM helper chain used by certificate retrieval:
+- `FUN_0159b240`: allocates/initializes a CAM CCB;
+- `FUN_0159b220`: submits the CCB for the device request;
+- `FUN_0159ea80`: extracts SCSI sense information;
+- `FUN_0195d870`: allocation helper used for the 0x4000-byte transfer buffer;
+- `FUN_0159b4d0` and `FUN_0159bfe0`: open/close helpers used for `/dev/cd0`.
+
+A standalone status-query payload is not ready until we establish whether these helpers map to supported/exported APIs or require a compatible public CAM interface. Do not transplant private CCB layouts or invoke the IOCTLs based only on these static observations.
