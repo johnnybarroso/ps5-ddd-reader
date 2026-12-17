@@ -1,6 +1,10 @@
-// PS5 DDD Status Flow Audit - native Ghidra Java script
-// Ghidra 12.2 compatible; avoids the PyGhidra/JPype bridge entirely.
+// PS5 DDD Status Flow Audit - native Ghidra Java script.
+// Exports decompilation, signatures, references and instruction windows for DDD/SBL routines.
+// Ghidra 12.2 compatible; native Java script, no PyGhidra/JPype bridge required.
 // READ-ONLY: does not modify the program, invoke device IOCTLs, or contact the PS5.
+// @author PS5 DDD Research
+// @category PS5.DDD
+// @menupath Tools.PS5 DDD.Export Status Flow
 
 import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompInterface;
