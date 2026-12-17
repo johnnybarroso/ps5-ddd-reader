@@ -31,29 +31,29 @@ jobs:
       - name: Build ELF
         run: |
           make clean all PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-          file DDD_Probe_v0.1.0.elf
-          readelf -h DDD_Probe_v0.1.0.elf
+          file DDD_Status_v0.2.0.elf
+          readelf -h DDD_Status_v0.2.0.elf
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DDD_Probe_v0.1.0
-          path: DDD_Probe_v0.1.0.elf
+          name: DDD_Status_v0.2.0
+          path: DDD_Status_v0.2.0.elf
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish v0.1.0 diagnostic pre-release
-        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.1.0')
+      - name: Publish v0.2.0 diagnostic pre-release
+        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.2.0')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.0
-          name: PS5 DDD Reader v0.1.0 — Diagnostic Probe
+          tag_name: v0.2.0
+          name: PS5 DDD Reader v0.2.0 — Status Diagnostic Beta
           body: |
-            First diagnostic build for PS5 detachable disc-drive research.
+            Read-only diagnostic beta for the PS5 detachable disc drive.
 
-            **This is not a pairing or activation payload.** It only attempts read-only opens of /dev/ddd and /dev/cd0, then displays the results in a system notification. It does not write persistent state or issue pairing commands.
+            It attempts to open /dev/ddd and query pairing status through IOCTL 0xC0284406. It reports the driver result and one of the seven status values.
 
-            Built with PS5 Payload SDK v0.50. Hardware testing has not yet been completed.
+            This is **not** a pairing, activation, disc-reading, or media-playback payload. Hardware testing on the target console is still required.
           prerelease: true
-          files: DDD_Probe_v0.1.0.elf
+          files: DDD_Status_v0.2.0.elf
           generate_release_notes: true
