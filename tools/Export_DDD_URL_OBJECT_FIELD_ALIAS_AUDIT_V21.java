@@ -3,6 +3,7 @@
 // pointer derivation, STORE/CALLIND sites, and the complete known call chain.
 // It does not execute the target, perform network I/O, invoke IOCTLs, or modify program memory.
 
+import ghidra.app.script.GhidraScript;
 import ghidra.app.decompiler.DecompInterface;
 import ghidra.app.decompiler.DecompileResults;
 import ghidra.program.model.address.Address;
