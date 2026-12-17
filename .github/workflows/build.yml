@@ -1,0 +1,50 @@
+name: Build PS5 DDD Reader
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install host dependencies
+        run: sudo apt-get update && sudo apt-get install -y curl unzip make file binutils
+
+      - name: Install PS5 Payload SDK v0.50
+        run: |
+          curl -L --fail --retry 3 \
+            https://github.com/ps5-payload-dev/sdk/releases/download/v0.50/ps5-payload-sdk.zip \
+            -o /tmp/ps5-payload-sdk.zip
+          sudo mkdir -p /opt
+          sudo unzip -q /tmp/ps5-payload-sdk.zip -d /opt
+          test -f /opt/ps5-payload-sdk/toolchain/prospero.mk
+
+      - name: Build ELF
+        run: |
+          make clean all PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
+          file DDD_Probe_v0.1.0.elf
+          readelf -h DDD_Probe_v0.1.0.elf
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DDD_Probe_v0.1.0
+          path: DDD_Probe_v0.1.0.elf
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Publish GitHub Release for version tags
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DDD_Probe_v0.1.0.elf
+          generate_release_notes: true
