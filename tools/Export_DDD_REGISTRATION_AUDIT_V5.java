@@ -82,6 +82,10 @@ public class Export_DDD_REGISTRATION_AUDIT_V5 extends GhidraScript {
             }
 
             out.println("================================================================");
+            out.println("RAW CALLSITE WINDOW AROUND RESPONSE VALIDATION 0x003C7AFC");
+            dumpWindow(out, toAddr("003c7afc"), 64, 100);
+
+            out.println("================================================================");
             out.println("REFERENCES TO REGISTRATION / NETWORK WRAPPERS");
             for (String target : new String[] {
                     "00a8e130", "00a8e1c0", "00a8e2a0", "003c8bd0", "00a8dd30" }) {
@@ -163,6 +167,32 @@ public class Export_DDD_REGISTRATION_AUDIT_V5 extends GhidraScript {
             instructionCount++;
         }
         out.println("Instruction count exported: " + instructionCount);
+    }
+
+    private void dumpWindow(PrintWriter out, Address center, int before, int after) {
+        Instruction instruction = currentProgram.getListing().getInstructionAt(center);
+        if (instruction == null) instruction = currentProgram.getListing().getInstructionAfter(center);
+        if (instruction == null) {
+            out.println("  <no decoded instruction at or after requested address>");
+            return;
+        }
+
+        for (int i = 0; i < before; i++) {
+            Instruction previous = currentProgram.getListing()
+                    .getInstructionBefore(instruction.getAddress());
+            if (previous == null) break;
+            instruction = previous;
+        }
+
+        int count = 0;
+        int maximum = before + after + 1;
+        while (instruction != null && count < maximum) {
+            out.println("  " + instruction.getAddress() + "  " + instruction);
+            instruction = currentProgram.getListing()
+                    .getInstructionAfter(instruction.getAddress());
+            count++;
+        }
+        out.println("  Window instruction count: " + count);
     }
 
     private void dumpReferencesTo(PrintWriter out, Address target) {
