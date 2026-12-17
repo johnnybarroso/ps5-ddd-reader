@@ -1,5 +1,5 @@
 /*
- * PS5 DDD Reader — read-only status probe v0.3.0
+ * PS5 DDD Reader — offline readiness probe v0.4.0
  *
  * Scope:
  * - Opens /dev/ddd.
@@ -160,12 +160,12 @@ int main(void)
     int fd;
     int rc;
 
-    (void)printf("PS5 DDD Reader status beta v0.2.0\n");
+    (void)printf("PS5 DDD Reader offline readiness probe v0.4.0\n");
     (void)printf("Payload SDK kernel firmware code: 0x%08x\n", firmware);
 
     if (prepare_device_access(access_error, sizeof(access_error)) != 0) {
         (void)snprintf(message, sizeof(message),
-                       "DDD v0.3.0: access preparation failed: %s", access_error);
+                       "DDD v0.4.0: access preparation failed: %s", access_error);
         (void)printf("%s\n", message);
         notify_user(message);
         return 1;
@@ -224,7 +224,7 @@ int main(void)
     }
 
     (void)snprintf(message, sizeof(message),
-                   "DDD status: %u (%s) | FW code: 0x%08x",
+                   "Offline readiness: nonce acquired; pairing status %u (%s) | FW code: 0x%08x",
                    pairing_status, pairing_status_name(pairing_status), firmware);
     (void)printf("%s\n", message);
     notify_user(message);
