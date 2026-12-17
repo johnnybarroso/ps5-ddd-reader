@@ -140,10 +140,10 @@ public class Export_DDD_REGISTRATION_AUDIT_V5 extends GhidraScript {
         int callCount = 0;
         while (calls.hasNext() && callCount < 500) {
             Instruction instruction = calls.next();
-            ReferenceIterator refs = currentProgram.getReferenceManager()
+            // Ghidra 12.x getReferencesFrom(Address) returns Reference[], not an iterator.
+            Reference[] refs = currentProgram.getReferenceManager()
                     .getReferencesFrom(instruction.getAddress());
-            while (refs.hasNext()) {
-                Reference reference = refs.next();
+            for (Reference reference : refs) {
                 if (reference.getReferenceType().isCall()) {
                     Function callee = currentProgram.getFunctionManager()
                             .getFunctionContaining(reference.getToAddress());
