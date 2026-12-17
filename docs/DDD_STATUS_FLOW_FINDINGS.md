@@ -115,3 +115,29 @@ Still unresolved:
 4. Whether the PS5 kernel's CCB layout and pointer mapping rules match the upstream v0x19 ABI in all fields used by this SCSI transaction.
 
 Safety boundary remains unchanged: the next payload should only retrieve a real nonce, read the real drive certificate using the validated CAM path, and issue DDD status query 0xC0284406. It must not send registration 0xC0284402/0xC0284403 or deletion 0xC0284404.
+
+## CAM path audit v2 — resolved xpt node and SCSI request fields
+
+The user's Ghidra 12.2 audit `DDD_CAM_PATH_V2.txt` resolves the previously unknown string at `0x01DB32B1` to `/dev/xpt0`.
+
+`FUN_0159b530` opens `/dev/xpt0` with access mode 2 (`O_RDWR`). It prepares an XPT_GDEVLIST CCB (function code `3`) with the peripheral name and unit number parsed from the requested device path, then submits `CAMGETPASSTHRU_0x19` (`0xC4E01903`). The returned `ccb_getdevlist.status` value `3` is treated as `CAM_GDEVLIST_ERROR`; otherwise ShellCore constructs `/dev/<periph_name><unit_number>` and passes that path to `FUN_0159bb10` for the next open step. This confirms the path-validation / CAM device lookup sequence, but does not by itself prove the target path was successfully opened.
+
+The constants and field use align with upstream FreeBSD CAM definitions:
+- `XPT_GDEVLIST = 0x03`.
+- `XPT_SCSI_IO = 0x01 | XPT_FC_DEV_QUEUED = 0x901`.
+- `CAMGETPASSTHRU_0x19` is `_IOWR(0x19, 3, union ccb)` and `CAMIOCOMMAND_0x19` is `_IOWR(0x19, 2, union ccb)`.
+- In the SCSI helper, `0x40` is used for data-in and `0x80` for data-out; these match CAM_DIR_IN and CAM_DIR_OUT in the CAM flag definitions.
+
+`FUN_00a8e770` allocates a 0x4E0-byte CCB, sets function code `0x901`, a 10,000 ms timeout, data buffer pointer/length, a 12-byte CDB, a 0xFC-byte autosense length, and direction flags combined with `0x10400`. The output data pointer and transfer length are written at offsets `+0xD8` and `+0xE0`; the 12-byte CDB is copied into the CCB's embedded command area. These observations give a much stronger field-level cross-check against the FreeBSD `ccb_scsiio` definition, but the full PS5 kernel ABI must still be verified before payload use.
+
+`FUN_00a8de80` performs two SCSI transfers through `/dev/cd0`:
+- Command `0xA3` sends a 20-byte data-out buffer containing the nonce material.
+- Command `0xA4` requests 0xE4 bytes data-in; it checks the response marker (`0xE2`) and copies the 0xE0-byte certificate body to the output buffer.
+
+## Important correction: CAM certificate retrieval is optional for the status ioctl
+
+The same audit reconfirms that `FUN_00a8e460` attempts `FUN_00a8de80` after obtaining the 16-byte nonce with `0xC0284401`. If certificate retrieval fails, it sets the certificate pointer to NULL and length to zero, logs that certificate retrieval was skipped, and still proceeds to `0xC0284406` when the caller supplied a status output pointer. For that call it uses a 4-byte status output length and certificate length zero.
+
+Therefore the CAM/SCSI path is not a prerequisite for the basic DDD status query as ShellCore implements it. It is an optional certificate-enrichment step for `0xC0284406`. The next minimal payload investigation should focus first on reproducing the nonce + status IOCTL sequence with a zero-length/NULL certificate, after fully verifying the 0x28-byte argument layout, including its first dword and any required initialization. Do not start with CAM or registration. A later enhanced query can add the validated CAM certificate path.
+
+The audit remains static: it executed no IOCTLs and changed no program bytes. None of these findings is evidence that a standalone payload has queried status or paired the drive.
