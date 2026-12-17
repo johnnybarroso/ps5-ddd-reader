@@ -20,7 +20,7 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-public class Export_DDD_ENDPOINT_XREF_AUDIT_V12 extends GhidraScript {
+public class Export_DDD_CONFIG_PROVENANCE_AUDIT_V12 extends GhidraScript {
     private static final String ENDPOINT = "01d252f0";
 
     private static final String[] TARGETS = {
