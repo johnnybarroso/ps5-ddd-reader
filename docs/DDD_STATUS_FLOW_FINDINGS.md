@@ -41,7 +41,7 @@ Do not publish a standalone status-query ELF yet. The read-only probe establishe
 
 1. Obtain exact stack variable offsets/types for the 0x28-byte ioctl argument in `FUN_00a8e460`.
 2. Export and inspect `FUN_00a8dd30`, `FUN_003c6e90` (pairing caller), and direct helpers involved in the registration-request creation.
-3. Determine whether a supported CAM SCSI submission interface is exposed to a payload on the target firmware, rather than copying ShellCore-private CCB internals blindly.
+3. Reconstruct and verify the CAM v0x19 userland ABI exposed by the target firmware. The ioctl numbers and CCB size match FreeBSD CAMIOCOMMAND/CAMGETPASSTHRU; the actual device-node path and exact CCB field setup still require confirmation.
 4. Only then implement a status-only payload, with no registration or deletion IOCTLs, and validate it on the user's PS5.
 
 ## Console evidence
@@ -88,3 +88,30 @@ The deep audit identifies the private CAM helper chain used by certificate retri
 - `FUN_0159b4d0` and `FUN_0159bfe0`: open/close helpers used for `/dev/cd0`.
 
 A standalone status-query payload is not ready until we establish whether these helpers map to supported/exported APIs or require a compatible public CAM interface. Do not transplant private CCB layouts or invoke the IOCTLs based only on these static observations.
+
+## CAM v0x19 ABI finding — deep-audit v2
+
+The latest read-only Ghidra export resolves the key CAM helper calls:
+
+- FUN_0159b240 allocates 0x4E0 bytes for a CCB object.
+- FUN_0159b220 passes that object to an ioctl wrapper with request 0xC4E01902 and the file descriptor stored at offset +0x664 of the ShellCore CAM-device context.
+- FUN_0159b530 opens a CAM control node and invokes request 0xC4E01903 with a CCB-sized argument. The exported disassembly references the pathname through a string pointer at 0x1DB32B1; the report did not resolve the literal string. The subsequent code handles the returned CAM status and builds/opens a device context.
+- FUN_0159ea80 decodes SCSI sense data, supporting the interpretation that the command path is the CAM SCSI transport path rather than an ordinary file read.
+
+The ioctl values match the FreeBSD CAM v0x19 definitions:
+- CAMIOCOMMAND_0x19 = _IOWR(0x19, 2, union ccb) -> 0xC4E01902.
+- CAMGETPASSTHRU_0x19 = _IOWR(0x19, 3, union ccb) -> 0xC4E01903.
+
+The matching FreeBSD source change explicitly documents those v0x19 definitions and later bumps CAM_VERSION from 0x19 to 0x1a. The size bits in the two observed ioctl constants encode 0x4E0, consistent with the CCB allocation size observed in ShellCore. This is strong evidence that the target's CAM path uses the FreeBSD CAM v0x19 ioctl ABI; it is not yet proof that every upstream structure field is identical in the PS5 kernel.
+
+### Consequence for the payload
+
+The previous blocker is narrowed: a known CAM userland ioctl interface exists in the observed ShellCore path, so it is no longer appropriate to treat CAM submission as an unknown private ioctl. We should reconstruct the minimum required v0x19 union ccb / ccb_scsiio fields from the target's exact offsets and compare them with the upstream v0x19 header before compiling the status-only payload.
+
+Still unresolved:
+1. The exact CAM control-device pathname referenced at 0x1DB32B1.
+2. The precise CAMGETPASSTHRU input fields and how the returned pass-through path is formed/opened by FUN_0159b530.
+3. A field-by-field mapping from the ShellCore CCB writes (+0x50, +0x70, +0xB0, +0xD8, +0xE0, +0x1E0, +0x20A) to the v0x19 structure.
+4. Whether the PS5 kernel's CCB layout and pointer mapping rules match the upstream v0x19 ABI in all fields used by this SCSI transaction.
+
+Safety boundary remains unchanged: the next payload should only retrieve a real nonce, read the real drive certificate using the validated CAM path, and issue DDD status query 0xC0284406. It must not send registration 0xC0284402/0xC0284403 or deletion 0xC0284404.
