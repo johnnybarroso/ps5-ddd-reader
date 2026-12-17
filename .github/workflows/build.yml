@@ -31,29 +31,29 @@ jobs:
       - name: Build ELF
         run: |
           make clean all PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-          file DDD_Status_v0.2.0.elf
-          readelf -h DDD_Status_v0.2.0.elf
+          file DDD_Status_v0.3.0.elf
+          readelf -h DDD_Status_v0.3.0.elf
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DDD_Status_v0.2.0
-          path: DDD_Status_v0.2.0.elf
+          name: DDD_Status_v0.3.0
+          path: DDD_Status_v0.3.0.elf
           if-no-files-found: error
           retention-days: 90
 
-      - name: Publish v0.2.0 diagnostic pre-release
-        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.2.0')
+      - name: Publish v0.3.0 diagnostic pre-release
+        if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v0.3.0')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.2.0
-          name: PS5 DDD Reader v0.2.0 — Status Diagnostic Beta
+          name: PS5 DDD Reader v0.3.0 — Nonce-first Status Probe
           body: |
             Read-only diagnostic beta for the PS5 detachable disc drive.
 
-            It attempts to open /dev/ddd and query pairing status through IOCTL 0xC0284406. It reports the driver result and one of the seven status values.
+            It attempts to open /dev/ddd and query pairing status through IOCTL 0xC0284401 nonce request followed by 0xC0284406 status query. It reports the driver result and one of the seven status values.
 
             This is **not** a pairing, activation, disc-reading, or media-playback payload. Hardware testing on the target console is still required.
           prerelease: true
-          files: DDD_Status_v0.2.0.elf
+          files: DDD_Status_v0.3.0.elf
           generate_release_notes: true
