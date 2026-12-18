@@ -80,6 +80,17 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
 #define CAMIOCOMMAND 0xC4E01902UL
 #define CAM_FRAME_SIZE 0x4E0
 
+static void hex_preview(char *out, size_t out_size, const uint8_t *p, size_t n)
+{
+    size_t i, used = 0;
+    for (i = 0; i < n && used + 4U < out_size; ++i) {
+        int written = snprintf(out + used, out_size - used, "%02x ", p[i]);
+        if (written < 0) break;
+        used += (size_t)written;
+    }
+    if (used > 0 && used < out_size) out[used - 1U] = '\0';
+}
+
 static void dump_hex(const char *label, const uint8_t *p, size_t n)
 {
     size_t i;
@@ -158,11 +169,23 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
   *(uint32_t*)(frame+0x70)=0x80U|0x10400U;
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
+  {
+   char ccb_preview[97], cdb_preview[97], data_preview[97];
+   hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x40,32);
+   hex_preview(cdb_preview,sizeof(cdb_preview),frame+0x1e0,32);
+   hex_preview(data_preview,sizeof(data_preview),data,32);
+   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
+   dump_hex("CCB header [0x40..0x8f]",frame+0x40,0x50);
+   dump_hex("CCB transfer fields [0xd0..0xef]",frame+0xd0,0x20);
+   dump_hex("CCB CDB fields [0x1d0..0x20f]",frame+0x1d0,0x40);
+   dump_hex("INQUIRY response buffer",data,96);
+   (void)snprintf(detail,n,"CAM PASS: %s; INQUIRY ioctl_rc=%d errno=%d; status_candidate@0x54=0x%08x; CCB[0x40..0x5f]=%s; CDB[0x1e0..0x1ff]=%s; DATA[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,ccb_preview,cdb_preview,data_preview);
+  }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
    char preview[97]; size_t j;
    for(j=0;j<32;j++) (void)snprintf(preview+j*3,4,"%02x ",data[j]);
    preview[96]='\0';
-   snprintf(detail,n,"CAM PASS: %s; INQUIRY ioctl_rc=%d errno=%d; CCB raw status candidate@0x54=0x%08x; data[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,preview);
+   /* Raw CCB and response previews were captured above. */
    free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
   }
   if(data[0]==0 && data[4]==0 && data[8]==0) {
@@ -188,8 +211,8 @@ int main(void)
     uint8_t nonce[16] = {0};
     uint32_t driver = 0, status = UINT32_MAX;
     int e = 0, rc;
-    char cam_detail[512] = {0};
-    char notification[1024];
+    char cam_detail[1536] = {0};
+    char notification[2048];
 
     notify_user("DDD Reader v1.1.2 iniciado: teste SCSI INQUIRY somente leitura.");
     printf("DDD Reader v1.1.2 — CAM + SCSI INQUIRY\n");
