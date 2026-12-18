@@ -170,16 +170,26 @@ static int cam_discovery(char *detail, size_t n) {
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
   {
-   char ccb_preview[97], cdb_preview[97], data_preview[97];
-   hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x40,32);
-   hex_preview(cdb_preview,sizeof(cdb_preview),frame+0x1e0,32);
+   char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
+   uint64_t cdb_addr=*(uint64_t*)(frame+0x1f0);
+   uint64_t data_addr=*(uint64_t*)(frame+0xd8);
+   uint32_t cdb_len=*(uint32_t*)(frame+0x1f8);
+   uint32_t dxfer_len=*(uint32_t*)(frame+0xe0);
+   uint32_t flags=*(uint32_t*)(frame+0x70);
+   hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
+   hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),cdb,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
-   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\n",rc,rc<0?saved:0,scsi_status);
-   dump_hex("CCB header [0x40..0x8f]",frame+0x40,0x50);
+   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
+   printf("CDB pointer=0x%llx length=%u; data pointer=0x%llx length=%u; flags@0x70=0x%08x\\n",
+      (unsigned long long)cdb_addr,cdb_len,(unsigned long long)data_addr,dxfer_len,flags);
+   dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd0..0xef]",frame+0xd0,0x20);
-   dump_hex("CCB CDB fields [0x1d0..0x20f]",frame+0x1d0,0x40);
+   dump_hex("CCB CDB pointer/length fields [0x1e0..0x1ff]",frame+0x1e0,0x20);
+   dump_hex("ACTUAL CDB BUFFER (pointed memory)",cdb,6);
    dump_hex("INQUIRY response buffer",data,96);
-   (void)snprintf(detail,n,"CAM PASS: %s; INQUIRY ioctl_rc=%d errno=%d; status_candidate@0x54=0x%08x; CCB[0x40..0x5f]=%s; CDB[0x1e0..0x1ff]=%s; DATA[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,ccb_preview,cdb_preview,data_preview);
+   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; CCB[50..5f]=%s; CDBptr=0x%llx len=%u actualCDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
+      path,rc,rc<0?saved:0,scsi_status,ccb_preview,(unsigned long long)cdb_addr,cdb_len,cdb_actual_preview,
+      (unsigned long long)data_addr,dxfer_len,data_preview);
   }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
    char preview[97]; size_t j;
