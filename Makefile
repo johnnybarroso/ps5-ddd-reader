@@ -25,11 +25,11 @@ $(ONLINE_ELF): src/online_preflight.c
 $(ONLINE_V020_ELF): src/online_preflight_v020.c
 	$(CC) $(CFLAGS) -o $@ $<
 
-$(DDD_V102_ELF): src/ddd_reader_v100.c
+$(DDD_V103_ELF): src/ddd_reader_v100.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V102_ELF)
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V103_ELF)
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
