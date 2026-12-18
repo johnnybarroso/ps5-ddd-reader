@@ -10,11 +10,11 @@ include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 ELF := DDD_Offline_Readiness_v0.4.0.elf
 ONLINE_ELF := DDD_Sony_Online_Pairing_v0.1.0.elf
 ONLINE_V020_ELF := DDD_Sony_Online_Pairing_v0.2.0.elf
-DDD_V102_ELF := DDD_Reader_v1.0.2.elf
+DDD_V103_ELF := DDD_Reader_v1.0.3.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V102_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V103_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
