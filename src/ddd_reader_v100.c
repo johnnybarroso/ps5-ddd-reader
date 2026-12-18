@@ -173,15 +173,15 @@ done:
 
 int main(void)
 {
-    uint32_t fw = kernel_get_fw_version();
+    uint64_t fw = (uint64_t)kernel_get_fw_version();
     uint8_t nonce[16] = {0}, cert[224] = {0};
     uint32_t driver = 0, status = UINT32_MAX;
     int e = 0, rc;
     char cert_detail[256] = {0};
 
     printf("DDD Reader v1.0.0 — READ-ONLY DIAGNOSTIC\n");
-    printf("Firmware code: 0x%08x\n", fw);
-    if (fw != 0x134000002)
+    printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
+    if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
 
     rc = ddd_query(DDD_GET_NONCE, nonce, sizeof(nonce), &driver, &e);
