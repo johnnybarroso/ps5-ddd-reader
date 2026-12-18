@@ -112,7 +112,7 @@ static int cam_discovery(char *detail, size_t n) {
  {
   uint8_t *p=frame+0xCC; char raw[193]; size_t i;
   for(i=0;i<sizeof(raw)/3;i++) (void)snprintf(raw+i*3,4,"%02x ",p[i]);
-  raw[sizeof(raw)-1]='\\0';
+  raw[sizeof(raw)-1]='\0';
   snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; response[0xCC..0x10B]=%s",path,ccb_status,device_type_status,raw);
  }
  close(pass);free(frame);close(xpt);return 0;
