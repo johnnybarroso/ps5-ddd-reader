@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200112L
+
 /*
  * DDD Reader v1.0.0 — read-only driver/drive diagnostics for PS5 FW 13.40.
  *
@@ -93,8 +95,8 @@ static int cam_command(int fd, const uint8_t *cdb, uint32_t cdb_len,
     *(uint16_t *)(ccb + 0x1E0) = 0x0CFC;
     ccb[0x20A] = 0x20;
     *(uint32_t *)(ccb + 0x70) = flags | 0x10400;
-    memcpy(ccb + 0x1F0, cdb, cdb_len > 12 ? 12 : cdb_len);
-    *(uint32_t *)(ccb + 0x1F8) = cdb_len > 12 ? *(const uint32_t *)(cdb + 12) : 0;
+    memcpy(ccb + 0x1F0, cdb, 8);
+    memcpy(ccb + 0x1F8, cdb + 8, 4);
 
     errno = 0;
     rc = ioctl(fd, CAMIOCOMMAND, ccb);
@@ -117,8 +119,8 @@ static int read_drive_certificate(uint8_t cert[224], char *detail, size_t n)
 {
     int fd = open("/dev/cd0", O_RDWR);
     uint8_t *data = NULL;
-    uint8_t cdb1[20] = {0xA3, 0xE0, 0x00, 0x14, 0x2A};
-    uint8_t cdb2[20] = {0xA4, 0xE0, 0x00, 0xE4, 0x2A};
+    uint8_t cdb1[12] = {0xA3, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x14, 0x2A, 0};
+    uint8_t cdb2[12] = {0xA4, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0xE4, 0x2A, 0};
     uint32_t sense = 0, camst = 0;
     int rc = -1;
 
