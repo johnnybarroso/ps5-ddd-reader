@@ -101,7 +101,7 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
     }
     printf("\n");
 }
-\nstatic int cam_discovery(char *detail, size_t n) {
+static int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
  uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status, ccb_status, device_type_status; uint64_t path_field0, path_field1;
  if(xpt<0){snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",errno,strerror(errno));return -1;}
