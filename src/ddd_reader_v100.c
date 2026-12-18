@@ -112,8 +112,8 @@ int main(void)
     char cam_detail[512] = {0};
     char notification[1024];
 
-    notify_user("DDD Reader v1.0.3 iniciado: diagnóstico CAM somente leitura.");
-    printf("DDD Reader v1.0.3 — CAM IDENTIFICATION\n");
+    notify_user("DDD Reader v1.0.4 iniciado: diagnóstico CAM somente leitura.");
+    printf("DDD Reader v1.0.4 — CAM PATH INQUIRY\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
@@ -132,7 +132,7 @@ int main(void)
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
-    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.3 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.4 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
