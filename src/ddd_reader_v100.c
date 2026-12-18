@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200112L
 
 /*
- * DDD Reader v1.0.7 — read-only CAM Path Inquiry diagnostics for PS5 FW 13.40.
+ * DDD Reader v1.0.8 — read-only CAM Path Inquiry diagnostics for PS5 FW 13.40.
  *
  * Performs only:
  *   - firmware identification;
@@ -110,10 +110,10 @@ static int cam_discovery(char *detail, size_t n) {
  if(rc<0){saved=errno;snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl failed: errno=%d (%s)",path,ccb_status,saved,strerror(saved));close(pass);free(frame);close(xpt);return -6;}
  device_type_status=*(uint32_t*)(frame+0x54);
  {
-  uint8_t *p=frame+0xCC; char raw[193]; size_t i;
-  for(i=0;i<sizeof(raw)/3;i++) (void)snprintf(raw+i*3,4,"%02x ",p[i]);
+  uint8_t *p=frame+0xC4; char raw[217]; size_t i;
+  for(i=0;i<72;i++) (void)snprintf(raw+i*3,4,"%02x ",p[i]);
   raw[sizeof(raw)-1]='\0';
-  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; response[0xCC..0x10B]=%s",path,ccb_status,device_type_status,raw);
+  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; type_field@0xC4=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)(p[0]&0x1f),raw);
  }
  close(pass);free(frame);close(xpt);return 0;
 }
@@ -127,8 +127,8 @@ int main(void)
     char cam_detail[512] = {0};
     char notification[1024];
 
-    notify_user("DDD Reader v1.0.7 iniciado: diagnóstico CAM somente leitura.");
-    printf("DDD Reader v1.0.7 — CAM PATH INQUIRY\n");
+    notify_user("DDD Reader v1.0.8 iniciado: diagnóstico CAM somente leitura.");
+    printf("DDD Reader v1.0.8 — CAM PATH INQUIRY\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
@@ -147,7 +147,7 @@ int main(void)
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
-    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.7 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.8 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
