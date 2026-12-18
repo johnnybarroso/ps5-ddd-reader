@@ -174,7 +174,7 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x40,32);
    hex_preview(cdb_preview,sizeof(cdb_preview),frame+0x1e0,32);
    hex_preview(data_preview,sizeof(data_preview),data,32);
-   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
+   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\n",rc,rc<0?saved:0,scsi_status);
    dump_hex("CCB header [0x40..0x8f]",frame+0x40,0x50);
    dump_hex("CCB transfer fields [0xd0..0xef]",frame+0xd0,0x20);
    dump_hex("CCB CDB fields [0x1d0..0x20f]",frame+0x1d0,0x40);
@@ -189,7 +189,8 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
    free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
   }
   if(data[0]==0 && data[4]==0 && data[8]==0) {
-   snprintf(detail,n,"CAM PASS: %s; SCSI INQUIRY CAM completion=0x%08x but response appears all-zero; cannot confirm device identity",path,scsi_status);
+   size_t used=strlen(detail);
+   if(used<n) (void)snprintf(detail+used,n-used,"; response appears all-zero; device identity not confirmed");
   } else {
    char vendor[9],product[17],revision[5];
    memcpy(vendor,data+8,8);vendor[8]=0;
@@ -198,7 +199,8 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
    for(int i=0;i<8;i++) if(vendor[i]<32||vendor[i]>126) vendor[i]='.';
    for(int i=0;i<16;i++) if(product[i]<32||product[i]>126) product[i]='.';
    for(int i=0;i<4;i++) if(revision[i]<32||revision[i]>126) revision[i]='.';
-   snprintf(detail,n,"CAM PASS: %s; SCSI INQUIRY CAM completion=0x%08x; peripheral=0x%02x; vendor='%.8s'; product='%.16s'; revision='%.4s'; response_len=96",path,scsi_status,data[0]&0x1fU,vendor,product,revision);
+   size_t used=strlen(detail);
+   if(used<n) (void)snprintf(detail+used,n-used,"; INQUIRY peripheral=0x%02x vendor='%.8s' product='%.16s' revision='%.4s' response_len=96",data[0]&0x1fU,vendor,product,revision);
   }
   free(cdb);free(data);
  }
