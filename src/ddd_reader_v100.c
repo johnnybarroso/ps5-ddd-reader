@@ -78,113 +78,42 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
     return rc;
 }
 
-static int cam_command(int fd, const uint8_t *cdb,
-                       void *data, uint32_t data_len, uint32_t flags,
-                       uint32_t *sense_code, uint32_t *cam_status)
-{
-    uint8_t *ccb = NULL;
-    int rc = -1;
-    if (posix_memalign((void **)&ccb, 32, CAM_CCB_SIZE) != 0)
-        return -2;
-    memset(ccb, 0, CAM_CCB_SIZE);
-
-    /* CAM CCB fields set by ShellCore's CAM passthrough routine. */
-    *(uint32_t *)(ccb + 0x50) = 0x901;
-    *(uint32_t *)(ccb + 0x74) = 0;
-    *(uint32_t *)(ccb + 0x40) = 0;
-    *(uint64_t *)(ccb + 0x48) = 0;
-    *(uint32_t *)(ccb + 0xB0) = 10000;
-    *(uint64_t *)(ccb + 0xD8) = (uint64_t)(uintptr_t)data;
-    *(uint32_t *)(ccb + 0xE0) = data_len;
-    *(uint16_t *)(ccb + 0x1E0) = 0x0CFC;
-    ccb[0x20A] = 0x20;
-    *(uint32_t *)(ccb + 0x70) = flags | 0x10400;
-    memcpy(ccb + 0x1F0, cdb, 8);
-    memcpy(ccb + 0x1F8, cdb + 8, 4);
-
-    errno = 0;
-    rc = ioctl(fd, CAMIOCOMMAND, ccb);
-    if (rc == 0) {
-        uint32_t st = *(uint32_t *)(ccb + 0x54);
-        *cam_status = st;
-        *sense_code = 0;
-        if ((st & 0x3F) != 1 && (st & 0xBF) == 0x8C && ccb[0x1E4] == 2) {
-            uint32_t key = ccb[0xE4] & 0x7F;
-            uint32_t asc = ccb[0xE6] & 0xFF;
-            uint32_t ascq = ccb[0xE7] & 0xFF;
-            *sense_code = (key << 16) | (asc << 8) | ascq;
-        }
-    }
-    free(ccb);
-    return rc;
-}
-
-static int read_drive_certificate(uint8_t cert[224], char *detail, size_t n)
-{
-    int fd = open("/dev/cd0", O_RDWR);
-    uint8_t *data = NULL;
-    uint8_t cdb1[12] = {0xA3, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0x14, 0x2A, 0};
-    uint8_t cdb2[12] = {0xA4, 0, 0, 0, 0, 0, 0, 0xE0, 0, 0xE4, 0x2A, 0};
-    uint32_t sense = 0, camst = 0;
-    int rc = -1;
-
-    if (fd < 0) {
-        snprintf(detail, n, "open /dev/cd0: errno=%d (%s)", errno, strerror(errno));
-        return -1;
-    }
-    if (posix_memalign((void **)&data, 0x4000, CAM_DATA_SIZE) != 0) {
-        snprintf(detail, n, "aligned CAM buffer allocation failed");
-        close(fd);
-        return -1;
-    }
-    memset(data, 0, CAM_DATA_SIZE);
-
-    rc = cam_command(fd, cdb1, data, 0x14, 0x80, &sense, &camst);
-    if (rc != 0 || (camst & 0x3F) != 1) {
-        snprintf(detail, n, "SCSI 0xA3 failed: ioctl=%d errno=%d CAM=0x%08x sense=0x%06x",
-                 rc, errno, camst, sense);
-        goto done;
-    }
-
-    memset(data, 0, CAM_DATA_SIZE);
-    rc = cam_command(fd, cdb2, data, 0xE4, 0x40, &sense, &camst);
-    if (rc != 0 || (camst & 0x3F) != 1) {
-        snprintf(detail, n, "SCSI 0xA4 failed: ioctl=%d errno=%d CAM=0x%08x sense=0x%06x",
-                 rc, errno, camst, sense);
-        goto done;
-    }
-
-    if (data[1] != 0xE2) {
-        snprintf(detail, n, "drive certificate marker mismatch: data[1]=0x%02x", data[1]);
-        rc = -3;
-        goto done;
-    }
-
-    /* ShellCore copies 0xE0 bytes from the returned data blocks. */
-    for (unsigned i = 0; i < 28; ++i) {
-        unsigned block = i / 4;
-        unsigned off = 4 + (i % 4) * 8;
-        memcpy(cert + i * 8, data + block * 32 + off, 8);
-    }
-    snprintf(detail, n, "drive certificate read PASS (marker 0xE2; 224 bytes)");
-    rc = 0;
-
-done:
-    free(data);
-    close(fd);
-    return rc;
+#define CAMGETPASSTHRU 0xC4E01903UL
+#define CAMIOCOMMAND 0xC4E01902UL
+#define CAM_FRAME_SIZE 0x4E0
+static int cam_discovery(char *detail, size_t n) {
+ int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
+ uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status;
+ if(xpt<0){snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",errno,strerror(errno));return -1;}
+ if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
+ memset(frame,0,CAM_FRAME_SIZE);
+ *(uint32_t*)(frame+0x50)=3;
+ memcpy(frame+0xC8,"cd",3);
+ *(uint32_t*)(frame+0xD8)=0;
+ errno=0; rc=ioctl(xpt,CAMGETPASSTHRU,frame);
+ if(rc<0){saved=errno;snprintf(detail,n,"CAMGETPASSTHRU errno=%d (%s)",saved,strerror(saved));free(frame);close(xpt);return -2;}
+ status=*(uint32_t*)(frame+0xE4); memcpy(name,frame+0xC8,16); unit=*(uint32_t*)(frame+0xD8);
+ if(status==3||!name[0]){snprintf(detail,n,"no passthrough: status=%u name='%s' unit=%u",status,name,unit);free(frame);close(xpt);return -3;}
+ snprintf(path,sizeof(path),"/dev/%.16s%u",name,unit);
+ pass=open(path,O_RDWR);
+ if(pass<0){saved=errno;snprintf(detail,n,"discovered %s; open errno=%d (%s)",path,saved,strerror(saved));free(frame);close(xpt);return -4;}
+ memset(frame,0,CAM_FRAME_SIZE); *(uint32_t*)(frame+0x50)=4;
+ errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
+ if(rc<0){saved=errno;snprintf(detail,n,"Path Inquiry on %s failed: errno=%d (%s)",path,saved,strerror(saved));close(pass);free(frame);close(xpt);return -5;}
+ snprintf(detail,n,"CAM discovery PASS: %s; Path Inquiry ioctl accepted; CAM status=0x%08x",path,*(uint32_t*)(frame+0x54));
+ close(pass);free(frame);close(xpt);return 0;
 }
 
 int main(void)
 {
     uint64_t fw = (uint64_t)kernel_get_fw_version();
-    uint8_t nonce[16] = {0}, cert[224] = {0};
+    uint8_t nonce[16] = {0};
     uint32_t driver = 0, status = UINT32_MAX;
     int e = 0, rc;
-    char cert_detail[256] = {0};
+    char cam_detail[512] = {0};
     char notification[1024];
 
-    notify_user("DDD Reader v1.0.1 iniciado: diagnóstico somente leitura.");
+    notify_user("DDD Reader v1.0.2 iniciado: diagnóstico somente leitura.");
     printf("DDD Reader v1.0.1 — READ-ONLY DIAGNOSTIC\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
@@ -201,10 +130,10 @@ int main(void)
     else
         printf("Pairing status: FAIL (ioctl=%d errno=%d driver=0x%08x)\n", rc, e, driver);
 
-    rc = read_drive_certificate(cert, cert_detail, sizeof(cert_detail));
-    printf("Drive certificate: %s\n", cert_detail);
+    rc = cam_discovery(cam_detail, sizeof(cam_detail));
+    printf("CAM discovery: %s\n", cam_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
-    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.1 concluído. Status=%u (%s). Certificado: %s", status, status_name(status), cert_detail);
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.2 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
