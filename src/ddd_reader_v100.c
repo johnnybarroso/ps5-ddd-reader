@@ -1,19 +1,19 @@
 #define _POSIX_C_SOURCE 200112L
 
 /*
- * DDD Reader v1.0.8 — read-only CAM Path Inquiry diagnostics for PS5 FW 13.40.
+ * DDD Reader v1.0.9 — read-only CAM Path Inquiry diagnostics for PS5 FW 13.40.
  *
  * Performs only:
  *   - firmware identification;
  *   - read-only DDD nonce and pairing-status queries;
- *   - CAM passthrough discovery and Path Inquiry only.
+ *   - CAM passthrough discovery, Path Inquiry, and Get Device Type.
  *
  * Does NOT submit a registration request, contact Sony, validate a pairing
  * response, modify pairing state, delete/unpair, alter credentials, or update
  * firmware. No certificate or SCSI data command is issued.
  *
  * CAM ioctl envelope offsets are mapped from ShellCore stack layout.
- * The ioctl envelope places CAM function code at +0x50, CCB status at +0xE4, and Path Inquiry response fields at +0x114/+0x124, as mapped from ShellCore stack locals. No SCSI data command is sent.
+ * CAMGETPASSTHRU and CAMIOCOMMAND use distinct response layouts. CAMIOCOMMAND CCB completion is read at +0x54. No SCSI data command is sent.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -110,10 +110,11 @@ static int cam_discovery(char *detail, size_t n) {
  if(rc<0){saved=errno;snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl failed: errno=%d (%s)",path,ccb_status,saved,strerror(saved));close(pass);free(frame);close(xpt);return -6;}
  device_type_status=*(uint32_t*)(frame+0x54);
  {
-  uint8_t *p=frame+0xC4; char raw[217]; size_t i;
+  uint8_t *p=frame+0xC4; char raw[217]; size_t i; unsigned peripheral_type;
   for(i=0;i<72;i++) (void)snprintf(raw+i*3,4,"%02x ",p[i]);
   raw[sizeof(raw)-1]='\0';
-  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; type_field@0xC4=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)(p[0]&0x1f),raw);
+  peripheral_type=(unsigned)(p[8]&0x1fU);
+  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; raw@0xC4=0x%02x; peripheral_type@0xCC=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)p[0],peripheral_type,raw);
  }
  close(pass);free(frame);close(xpt);return 0;
 }
@@ -127,8 +128,8 @@ int main(void)
     char cam_detail[512] = {0};
     char notification[1024];
 
-    notify_user("DDD Reader v1.0.8 iniciado: diagnóstico CAM somente leitura.");
-    printf("DDD Reader v1.0.8 — CAM PATH INQUIRY\n");
+    notify_user("DDD Reader v1.0.9 iniciado: diagnóstico CAM somente leitura.");
+    printf("DDD Reader v1.0.9 — CAM PATH INQUIRY\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
@@ -147,7 +148,7 @@ int main(void)
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
-    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.8 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.9 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
