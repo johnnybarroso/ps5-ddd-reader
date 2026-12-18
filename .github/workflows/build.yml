@@ -35,7 +35,7 @@ jobs:
           readelf -h DDD_Offline_Readiness_v0.4.0.elf
           readelf -h DDD_Sony_Online_Pairing_v0.1.0.elf
           readelf -h DDD_Sony_Online_Pairing_v0.2.0.elf
-          readelf -h DDD_Reader_v1.0.9.elf
+          readelf -h DDD_Reader_v1.1.0.elf
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -45,6 +45,6 @@ jobs:
             DDD_Offline_Readiness_v0.4.0.elf
             DDD_Sony_Online_Pairing_v0.1.0.elf
             DDD_Sony_Online_Pairing_v0.2.0.elf
-            DDD_Reader_v1.0.9.elf
+            DDD_Reader_v1.1.0.elf
           if-no-files-found: error
           retention-days: 90
