@@ -114,7 +114,7 @@ int main(void)
     char notification[1024];
 
     notify_user("DDD Reader v1.0.2 iniciado: diagnóstico somente leitura.");
-    printf("DDD Reader v1.0.1 — READ-ONLY DIAGNOSTIC\n");
+    printf("DDD Reader v1.0.2 — CAM DISCOVERY\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
