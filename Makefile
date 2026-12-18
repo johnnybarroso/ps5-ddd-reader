@@ -15,7 +15,7 @@ DDD_V110_ELF := DDD_Reader_v1.1.0.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V110_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -33,7 +33,7 @@ $(DDD_V110_ELF): src/ddd_reader_v110.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF)
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF)
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
