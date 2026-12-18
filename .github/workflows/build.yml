@@ -38,7 +38,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DDD_Offline_Readiness_v0.4.0
+          name: DDD_Sony_Online_Pairing_v0.1.0_Bundle
           path: |
             DDD_Offline_Readiness_v0.4.0.elf
             DDD_Sony_Online_Pairing_v0.1.0.elf
