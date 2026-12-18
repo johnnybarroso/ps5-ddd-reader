@@ -125,7 +125,8 @@ static int cam_discovery(char *detail, size_t n) {
   if(posix_memalign((void**)&cdb,32,32)!=0 ||
      posix_memalign((void**)&data,32,96)!=0) {
    snprintf(detail,n,"SCSI INQUIRY buffer allocation failed");
-   if(cdb) free(cdb); if(data) free(data);
+   if(cdb) { free(cdb); }
+   if(data) { free(data); }
    close(pass);free(frame);close(xpt);return -7;
   }
   memset(cdb,0,32); memset(data,0,96);
