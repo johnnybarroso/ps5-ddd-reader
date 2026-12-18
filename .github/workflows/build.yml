@@ -31,13 +31,16 @@ jobs:
       - name: Build ELF
         run: |
           make clean all PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-          file DDD_Offline_Readiness_v0.4.0.elf
+          file DDD_Offline_Readiness_v0.4.0.elf DDD_Sony_Online_Pairing_v0.1.0.elf
           readelf -h DDD_Offline_Readiness_v0.4.0.elf
+          readelf -h DDD_Sony_Online_Pairing_v0.1.0.elf
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: DDD_Offline_Readiness_v0.4.0
-          path: DDD_Offline_Readiness_v0.4.0.elf
+          path: |
+            DDD_Offline_Readiness_v0.4.0.elf
+            DDD_Sony_Online_Pairing_v0.1.0.elf
           if-no-files-found: error
           retention-days: 90
