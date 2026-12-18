@@ -11,10 +11,11 @@ ELF := DDD_Offline_Readiness_v0.4.0.elf
 ONLINE_ELF := DDD_Sony_Online_Pairing_v0.1.0.elf
 ONLINE_V020_ELF := DDD_Sony_Online_Pairing_v0.2.0.elf
 DDD_V109_ELF := DDD_Reader_v1.0.9.elf
+DDD_V110_ELF := DDD_Reader_v1.1.0.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V110_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -26,6 +27,9 @@ $(ONLINE_V020_ELF): src/online_preflight_v020.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 $(DDD_V109_ELF): src/ddd_reader_v100.c
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(DDD_V110_ELF): src/ddd_reader_v110.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
