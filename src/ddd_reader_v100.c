@@ -74,7 +74,7 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
     return rc;
 }
 
-static int cam_command(int fd, const uint8_t *cdb, uint32_t cdb_len,
+static int cam_command(int fd, const uint8_t *cdb,
                        void *data, uint32_t data_len, uint32_t flags,
                        uint32_t *sense_code, uint32_t *cam_status)
 {
@@ -135,7 +135,7 @@ static int read_drive_certificate(uint8_t cert[224], char *detail, size_t n)
     }
     memset(data, 0, CAM_DATA_SIZE);
 
-    rc = cam_command(fd, cdb1, sizeof(cdb1), data, 0x80, 0x80, &sense, &camst);
+    rc = cam_command(fd, cdb1, data, 0x14, 0x80, &sense, &camst);
     if (rc != 0 || (camst & 0x3F) != 1) {
         snprintf(detail, n, "SCSI 0xA3 failed: ioctl=%d errno=%d CAM=0x%08x sense=0x%06x",
                  rc, errno, camst, sense);
@@ -143,7 +143,7 @@ static int read_drive_certificate(uint8_t cert[224], char *detail, size_t n)
     }
 
     memset(data, 0, CAM_DATA_SIZE);
-    rc = cam_command(fd, cdb2, sizeof(cdb2), data, 0x40, 0x40, &sense, &camst);
+    rc = cam_command(fd, cdb2, data, 0xE4, 0x40, &sense, &camst);
     if (rc != 0 || (camst & 0x3F) != 1) {
         snprintf(detail, n, "SCSI 0xA4 failed: ioctl=%d errno=%d CAM=0x%08x sense=0x%06x",
                  rc, errno, camst, sense);
