@@ -33,6 +33,10 @@ static void notify_user(const char *message) { notify_request_t req; memset(&req
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
 #define CAMIOCOMMAND           0xC4E01902UL
 #define CAM_CCB_SIZE           0x4E0
+#define CAM_CDB_POINTER         0x00000001U
+#define CAM_DIR_IN              0x00000040U
+#define CAM_DEV_QFRZDIS         0x00000400U
+#define CAM_PASS_ERR_RECOVER    0x00010000U
 
 typedef struct {
     uint32_t reserved0;
@@ -143,7 +147,7 @@ static int cam_discovery(char *detail, size_t n) {
   * device-to-host certificate reads; preserve its CAM flag combination. */
  {
   uint8_t *cdb=(uint8_t*)NULL, *data=(uint8_t*)NULL;
-  uint32_t scsi_status;
+  uint32_t scsi_status, flags_before, flags_after;
   if(posix_memalign((void**)&cdb,32,32)!=0 ||
      posix_memalign((void**)&data,32,96)!=0) {
    snprintf(detail,n,"SCSI INQUIRY buffer allocation failed");
@@ -166,29 +170,31 @@ static int cam_discovery(char *detail, size_t n) {
   *(uint32_t*)(frame+0x1F8)=6; /* INQUIRY CDB is exactly 6 bytes; slot remains 32-byte aligned. */
   *(uint16_t*)(frame+0x1E0)=0x0CFC;
   *(uint8_t*)(frame+0x20A)=0x20;
-  *(uint32_t*)(frame+0x70)=0x80U|0x10400U;
+  flags_before=CAM_CDB_POINTER|CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
+  *(uint32_t*)(frame+0x70)=flags_before;
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
+  flags_after=*(uint32_t*)(frame+0x70);
   {
    char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
    uint64_t cdb_addr=*(uint64_t*)(frame+0x1f0);
    uint64_t data_addr=*(uint64_t*)(frame+0xd8);
    uint32_t cdb_len=*(uint32_t*)(frame+0x1f8);
    uint32_t dxfer_len=*(uint32_t*)(frame+0xe0);
-   uint32_t flags=*(uint32_t*)(frame+0x70);
+
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
    hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),cdb,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
    printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
-   printf("CDB pointer=0x%llx length=%u; data pointer=0x%llx length=%u; flags@0x70=0x%08x\\n",
-      (unsigned long long)cdb_addr,cdb_len,(unsigned long long)data_addr,dxfer_len,flags);
+   printf("CDB pointer=0x%llx length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
+      (unsigned long long)cdb_addr,cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd0..0xef]",frame+0xd0,0x20);
    dump_hex("CCB CDB pointer/length fields [0x1e0..0x1ff]",frame+0x1e0,0x20);
    dump_hex("ACTUAL CDB BUFFER (pointed memory)",cdb,6);
    dump_hex("INQUIRY response buffer",data,96);
-   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; CCB[50..5f]=%s; CDBptr=0x%llx len=%u actualCDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
-      path,rc,rc<0?saved:0,scsi_status,ccb_preview,(unsigned long long)cdb_addr,cdb_len,cdb_actual_preview,
+   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; CDBptr=0x%llx len=%u actualCDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
+      path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,(unsigned long long)cdb_addr,cdb_len,cdb_actual_preview,
       (unsigned long long)data_addr,dxfer_len,data_preview);
   }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
