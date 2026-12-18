@@ -7,7 +7,7 @@ endif
 
 include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
 
-ELF := DDD_Offline_Readiness_v0.4.0.elf DDD_Sony_Online_Pairing_v0.1.0.elf
+ELF := DDD_Offline_Readiness_v0.4.0.elf
 ONLINE_ELF := DDD_Sony_Online_Pairing_v0.1.0.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
@@ -21,7 +21,7 @@ $(ONLINE_ELF): src/online_preflight.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf DDD_Offline_Readiness_v0.4.0.elf
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF)
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
