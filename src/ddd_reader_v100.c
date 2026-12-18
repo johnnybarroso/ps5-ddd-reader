@@ -6,12 +6,11 @@
  * Performs only:
  *   - firmware identification;
  *   - read-only DDD nonce and pairing-status queries;
- *   - CAM SCSI inquiry/read sequence used by ShellCore to retrieve the
- *     original optical-drive certificate (commands 0xA3 and 0xA4).
+ *   - CAM passthrough discovery and Path Inquiry only.
  *
  * Does NOT submit a registration request, contact Sony, validate a pairing
  * response, modify pairing state, delete/unpair, alter credentials, or update
- * firmware. It reports the certificate marker/length, never its contents.
+ * firmware. No certificate or SCSI data command is issued.
  *
  * CAM ioctl envelope offsets are mapped from ShellCore stack layout.
  * Path Inquiry result fields are reported raw; no SCSI data command is sent.
