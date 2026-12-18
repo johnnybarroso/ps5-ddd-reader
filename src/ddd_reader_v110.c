@@ -155,9 +155,9 @@ static int cam_discovery(char *detail, size_t n) {
    snprintf(detail,n,"CAM PASS: %s; SCSI INQUIRY CAM completion=0x%08x but response appears all-zero; cannot confirm device identity",path,scsi_status);
   } else {
    char vendor[9],product[17],revision[5];
-   memcpy(vendor,data+8,8);vendor[8]='\\0';
-   memcpy(product,data+16,16);product[16]='\\0';
-   memcpy(revision,data+32,4);revision[4]='\\0';
+   memcpy(vendor,data+8,8);vendor[8]=0;
+   memcpy(product,data+16,16);product[16]=0;
+   memcpy(revision,data+32,4);revision[4]=0;
    for(int i=0;i<8;i++) if(vendor[i]<32||vendor[i]>126) vendor[i]='.';
    for(int i=0;i<16;i++) if(product[i]<32||product[i]>126) product[i]='.';
    for(int i=0;i<4;i++) if(revision[i]<32||revision[i]>126) revision[i]='.';
@@ -196,7 +196,7 @@ int main(void)
 
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
-    printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
+    printf("RESULT: SCSI INQUIRY attempted; physical disc reading is not yet verified; no pairing state changed.\n");
     (void)snprintf(notification, sizeof(notification), "DDD Reader v1.1.0 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
