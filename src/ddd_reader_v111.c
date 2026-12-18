@@ -150,7 +150,7 @@ static int cam_discovery(char *detail, size_t n) {
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
    char preview[97]; size_t j;
    for(j=0;j<32;j++) (void)snprintf(preview+j*3,4,"%02x ",data[j]);
-   preview[96]='\\0';
+   preview[96]='\0';
    snprintf(detail,n,"CAM PASS: %s; INQUIRY transport=%d errno=%d; CAM status=0x%08x; data[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,preview);
    free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
   }
