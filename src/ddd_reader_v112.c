@@ -192,10 +192,6 @@ static int cam_discovery(char *detail, size_t n) {
       (unsigned long long)data_addr,dxfer_len,data_preview);
   }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
-   char preview[97]; size_t j;
-   for(j=0;j<32;j++) (void)snprintf(preview+j*3,4,"%02x ",data[j]);
-   preview[96]='\0';
-   /* Raw CCB and response previews were captured above. */
    free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
   }
   if(data[0]==0 && data[4]==0 && data[8]==0) {
