@@ -162,7 +162,7 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
    char preview[97]; size_t j;
    for(j=0;j<32;j++) (void)snprintf(preview+j*3,4,"%02x ",data[j]);
    preview[96]='\0';
-   snprintf(detail,n,"CAM PASS: %s; INQUIRY transport=%d errno=%d; CCB raw status candidate@0x54=0x%08x; data[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,preview);
+   snprintf(detail,n,"CAM PASS: %s; INQUIRY ioctl_rc=%d errno=%d; CCB raw status candidate@0x54=0x%08x; data[0..31]=%s",path,rc,rc<0?saved:0,scsi_status,preview);
    free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
   }
   if(data[0]==0 && data[4]==0 && data[8]==0) {
