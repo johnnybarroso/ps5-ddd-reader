@@ -1,7 +1,7 @@
 #define _POSIX_C_SOURCE 200112L
 
 /*
- * DDD Reader v1.0.0 — read-only driver/drive diagnostics for PS5 FW 13.40.
+ * DDD Reader v1.0.3 — read-only CAM identification diagnostics for PS5 FW 13.40.
  *
  * Performs only:
  *   - firmware identification;
@@ -13,8 +13,8 @@
  * response, modify pairing state, delete/unpair, alter credentials, or update
  * firmware. It reports the certificate marker/length, never its contents.
  *
- * CAM CCB layout/fields and command sequence are reconstructed from the
- * corresponding ShellCore routines. This remains an experimental diagnostic.
+ * CAM ioctl envelope offsets are mapped from ShellCore stack layout.
+ * Path Inquiry result fields are reported raw; no SCSI data command is sent.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -34,7 +34,6 @@ static void notify_user(const char *message) { notify_request_t req; memset(&req
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
 #define CAMIOCOMMAND           0xC4E01902UL
 #define CAM_CCB_SIZE           0x4E0
-#define CAM_DATA_SIZE          0x4000
 
 typedef struct {
     uint32_t reserved0;
@@ -83,7 +82,7 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
 #define CAM_FRAME_SIZE 0x4E0
 static int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
- uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status;
+ uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status, ccb_status; uint64_t path_field0, path_field1;
  if(xpt<0){snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",errno,strerror(errno));return -1;}
  if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
  memset(frame,0,CAM_FRAME_SIZE);
@@ -100,7 +99,8 @@ static int cam_discovery(char *detail, size_t n) {
  memset(frame,0,CAM_FRAME_SIZE); *(uint32_t*)(frame+0x50)=4;
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  if(rc<0){saved=errno;snprintf(detail,n,"Path Inquiry on %s failed: errno=%d (%s)",path,saved,strerror(saved));close(pass);free(frame);close(xpt);return -5;}
- snprintf(detail,n,"CAM discovery PASS: %s; Path Inquiry ioctl accepted; CAM status=0x%08x",path,*(uint32_t*)(frame+0x54));
+ ccb_status=*(uint32_t*)(frame+0xE4); path_field0=*(uint64_t*)(frame+0x60); path_field1=*(uint64_t*)(frame+0x68);
+ snprintf(detail,n,"CAM PASS: %s; Path Inquiry ioctl accepted; CCB status@0xE4=0x%08x; PI fields@0x60=0x%016llx @0x68=0x%016llx",path,ccb_status,(unsigned long long)path_field0,(unsigned long long)path_field1);
  close(pass);free(frame);close(xpt);return 0;
 }
 
@@ -113,8 +113,8 @@ int main(void)
     char cam_detail[512] = {0};
     char notification[1024];
 
-    notify_user("DDD Reader v1.0.2 iniciado: diagnóstico somente leitura.");
-    printf("DDD Reader v1.0.2 — CAM DISCOVERY\n");
+    notify_user("DDD Reader v1.0.3 iniciado: diagnóstico CAM somente leitura.");
+    printf("DDD Reader v1.0.3 — CAM IDENTIFICATION\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
@@ -133,7 +133,7 @@ int main(void)
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
-    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.2 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.3 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
