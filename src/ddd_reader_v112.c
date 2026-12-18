@@ -85,10 +85,10 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
     size_t i;
     printf("%s (%zu bytes):", label, n);
     for (i = 0; i < n; ++i) {
-        if ((i % 16U) == 0U) printf("\\n  %04zx:", i);
+        if ((i % 16U) == 0U) printf("\n  %04zx:", i);
         printf(" %02x", p[i]);
     }
-    printf("\\n");
+    printf("\n");
 }
 \nstatic int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
