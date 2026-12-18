@@ -19,12 +19,16 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
 #include <ps5/kernel.h>
+typedef struct { char reserved[45]; char message[3075]; } notify_request_t;
+extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
+static void notify_user(const char *message) { notify_request_t req; memset(&req, 0, sizeof(req)); (void)snprintf(req.message, sizeof(req.message), "%s", message); (void)sceKernelSendNotificationRequest(0, &req, sizeof(req), 0); }
 
 #define DDD_GET_NONCE          0xC0284401UL
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
@@ -178,8 +182,10 @@ int main(void)
     uint32_t driver = 0, status = UINT32_MAX;
     int e = 0, rc;
     char cert_detail[256] = {0};
+    char notification[1024];
 
-    printf("DDD Reader v1.0.0 — READ-ONLY DIAGNOSTIC\n");
+    notify_user("DDD Reader v1.0.1 iniciado: diagnóstico somente leitura.");
+    printf("DDD Reader v1.0.1 — READ-ONLY DIAGNOSTIC\n");
     printf("Firmware code: 0x%llx\n", (unsigned long long)fw);
     if (fw != 0x134000002ULL)
         printf("NOTICE: observed firmware differs from expected 13.40 code 0x134000002\n");
@@ -198,5 +204,7 @@ int main(void)
     rc = read_drive_certificate(cert, cert_detail, sizeof(cert_detail));
     printf("Drive certificate: %s\n", cert_detail);
     printf("RESULT: diagnostics only; no registration or pairing state changed.\n");
+    (void)snprintf(notification, sizeof(notification), "DDD Reader v1.0.1 concluído. Status=%u (%s). Certificado: %s", status, status_name(status), cert_detail);
+    notify_user(notification);
     return (rc == 0) ? 0 : 1;
 }
