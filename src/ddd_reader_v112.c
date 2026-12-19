@@ -229,6 +229,15 @@ static int cam_discovery(char *detail, size_t n) {
    (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; embeddedCDB@0x100 len=%u CDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
       path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,cdb_len,cdb_actual_preview,
       (unsigned long long)data_addr,dxfer_len,data_preview);
+   {
+    char sense_hex[64];
+    size_t used;
+    hex_preview(sense_hex,sizeof(sense_hex),sense_preview,sizeof(sense_preview));
+    used=strlen(detail);
+    if(used<n) (void)snprintf(detail+used,n-used,
+      "; CAM_masked=0x%02x SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u sense=%s",
+      scsi_status&0x3fU,scsi_status_byte,sense_len,sense_resid,resid,sense_hex);
+   }
   }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
    free(data);close(pass);free(frame);close(xpt);return -8;
