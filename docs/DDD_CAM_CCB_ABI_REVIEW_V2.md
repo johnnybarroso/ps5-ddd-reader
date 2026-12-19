@@ -245,3 +245,34 @@ The old offsets are no longer referenced by the SCSI diagnostic code. The CCB is
 **SDK-layout/source-to-build review: PASS for the corrected ccb_scsiio field offsets.**
 
 **Runtime/console test gate: NOT CLEARED.** This review does not establish that the PS5 kernel accepts this CCB, that the CAM path tuple is accepted at runtime, that autosense is populated, or that the drive responds to INQUIRY. Because prior console tests included an abrupt shutdown, do not execute another build until a separate safety review of the complete CCB initialization and ShellCore comparison is recorded. No physical disc-read capability is claimed.
+
+
+## Follow-up: complete request-header and flags comparison — 2026-12-19
+
+Compared the current source request construction against SDK v0.50 `cam_ccb.h` and `cam.h`, plus the previously recorded ShellCore tuple dataflow.
+
+### Header layout and initialization
+
+- The CCB is cleared before each CAM request.
+- Path Inquiry uses func_code `4`; Get Device Type uses func_code `2`; SCSI I/O uses `0x901`.
+- The Path Inquiry result qwords at `+0x60` and `+0x68` are saved only for the successful path and restored before Get Device Type and SCSI I/O.
+- The SDK `ccb_hdr` places the path pointer at `+0x58`, path ID at `+0x60`, target ID at `+0x64`, target LUN at `+0x68`, and flags at `+0x70`. The code restores the two qwords at `+0x60` and `+0x68` following the ShellCore lane-swap dataflow; it does not attempt to restore the transient path pointer at `+0x58`.
+- Timeout is set to 10,000 ms; data pointer and transfer length are set at `+0xD8` and `+0xE0`.
+
+### Flags comparison
+
+SDK v0.50 definitions confirm:
+- `CAM_DIR_IN = 0x00000040`
+- `CAM_DEV_QFRZDIS = 0x00000400`
+- `CAM_PASS_ERR_RECOVER = 0x00010000`
+- `CAM_CDB_POINTER = 0x00000001`
+
+The request's flags expression therefore evaluates to `0x00010440`, matching the observed pre-submit value. `CAM_CDB_POINTER` is clear, so the embedded CDB at `+0x1F0` is selected. The previously observed post-submit `0x02010440` contains an additional `0x02000000` bit; the source records it but does not interpret it as a failure without a platform-specific definition.
+
+### Review conclusion
+
+No further source-level mismatch was identified in the reviewed CCB header fields, request flags, path tuple restoration sequence, transfer buffer alignment, or corrected `ccb_scsiio` offsets against the SDK reference and static ShellCore dataflow.
+
+**Static ABI review: PASS within the reviewed SDK v0.50 layout.**
+
+**Runtime safety and console execution: NOT CLEARED.** Static comparison cannot establish kernel acceptance, actual CAM status semantics on the target firmware, or that the previous hard shutdown is resolved. No new PS5 execution is authorized by this review. The current source remains a read-only diagnostic; no physical disc-read claim is made.
