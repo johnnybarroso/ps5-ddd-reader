@@ -297,3 +297,22 @@ This is a reporting clarification only; it does not change the CCB request, retr
 ### Gate
 
 The SDK lookup resolves the symbolic interpretation of the returned flag and establishes that `0x2A` is unassigned in the SDK's CAM status table. It does **not** establish what the PS5 firmware or its CAM/SIM implementation does with that status. Runtime gate remains blocked; no console test is authorized by this change.
+
+
+## CAM_PASS_ERR_RECOVER / retry_count consistency review
+
+Review date: 2026-12-19.
+
+The SDK v0.50 `struct ccb_hdr` places `retry_count` at the beginning of the CCB header (before `func_code`). The current INQUIRY request clears the entire CCB before populating its fields, so `retry_count` remains zero.
+
+The FreeBSD `pass(4)` documentation states that when `CAM_PASS_ERR_RECOVER` is set, `retry_count` must be set to the number of retries. The previous request enabled `CAM_PASS_ERR_RECOVER` but did not explicitly configure a retry budget. Although zero-initialization makes the field deterministic, retaining the flag without an explicit recovery policy is unnecessary for this one-shot, read-only INQUIRY diagnostic and makes the request semantics less clear.
+
+### Source correction — commit 1d805e1
+
+- Removed `CAM_PASS_ERR_RECOVER` from the INQUIRY request flags.
+- Request flags are now `CAM_DIR_IN | CAM_DEV_QFRZDIS = 0x00000440`.
+- No retry policy is requested; the CCB remains zero-initialized.
+- The diagnostic output separately labels the returned `CAM_DIS_AUTODISC` bit if present.
+- This does not change the CDB, data direction, transfer length, timeout, path tuple, or autosense layout.
+
+This is a conservative request simplification, not a claim that it resolves CAM status `0x2A` or the previous console shutdown. It requires a fresh build and static artifact review before any further decision. Console execution remains blocked.
