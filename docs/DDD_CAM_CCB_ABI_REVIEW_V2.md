@@ -125,3 +125,28 @@ The successful path's diagnostic string now says `Get Device Type CAM_REQ_CMP`.
 This confirms the source correction was compiled into the downloaded ELF. It does not prove that the kernel accepts the CCB or that the drive responds correctly.
 
 **Validation result:** compile and static binary gate verification PASS. Runtime and physical-drive behavior remain unverified. Do not treat this as console-test clearance.
+
+
+## CAMGETPASSTHRU validation correction — commit 300217b
+
+A second review of the path-resolution request identified that the payload checked the operation-specific GDEVLIST status at `+0xE4` but did not independently check the common CCB header status at `+0x54`.
+
+The source now captures both fields after a non-negative `CAMGETPASSTHRU` ioctl return:
+
+- CCB header status at `+0x54` must satisfy `(status & 0x3fU) == CAM_REQ_CMP`;
+- GDEVLIST operation status at `+0xE4` must not equal the ShellCore-observed `CAM_GDEVLIST_ERROR` value 3;
+- the returned peripheral name must not be empty.
+
+If any condition fails, the payload reports the ioctl result, both CAM statuses, returned name and unit, then exits before constructing/opening the pass device path.
+
+The path remains derived from the returned peripheral name and unit (`/dev/<name><unit>`). The initial lookup request is still intentionally `cd`, unit 0; this change validates that lookup rather than attempting speculative enumeration of all CAM peripherals.
+
+### External CAM semantics cross-check
+
+The FreeBSD CAM `camcontrol` implementation checks the common CCB header status after `CAMGETPASSTHRU` and requires `CAM_REQ_CMP`; the `xpt(4)` interface documents that `CAMGETPASSTHRU` accepts an `XPT_GDEVLIST` CCB and returns its corresponding pass-through device. These are corroborating CAM semantics, not proof of undocumented PS5-specific behavior.
+
+### Validation status
+
+- Source correction committed as `300217bad652bd120c46ecceb11b34e8e111b008`.
+- Source re-fetch/build validation and ELF disassembly are pending for this commit.
+- No console test is authorized by this review.
