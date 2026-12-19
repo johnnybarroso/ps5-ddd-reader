@@ -102,7 +102,26 @@ This is a conservative gate: SCSI INQUIRY is not attempted unless Get Device Typ
 ## Validation status after correction
 
 - Source was re-fetched from commit `89435db` and the new status gate was confirmed in the committed file.
-- No GitHub Actions run was returned for this SHA for either `pull_request` or `push` events at the time of this review.
-- Therefore this correction is **not yet compiled or binary-audited**.
+- GitHub Actions run #177 for source commit `89435db1412fa300a76481c751baf39c97fa9b88`: completed successfully. Build job and all steps passed.
+- GitHub Actions run #178 for latest branch HEAD `1492dc42749f662f9306927b65e0ed4e736f5343` (documentation-only commit after the source correction): completed successfully. Build job and all steps passed.
+- Artifact from run #178: `DDD_Reader_v1.1.2-R_Stability_Bundle`, ID `17307861199`, SHA-256 `c0166ea337c98bf4b0cadda5f2287432820d44f383d78e226bb98169c346aef6`.
+- Extracted `DDD_Reader_v1.1.2.elf`: 111,632 bytes, SHA-256 `e3caf771d446ce7754c2047d6158d75de9823d3918d9ad2666785a8ae5fcbf74`.
+- ELF inspection: ELF64, little-endian, ET_DYN/PIE, x86-64, not stripped.
 
-Next: obtain a workflow run for `89435db`, inspect its job result and artifact, then repeat the ELF disassembly checks. Do not treat this source review as console-test clearance.
+### Static disassembly verification of the new gate
+
+The extracted ELF was disassembled with `objdump -d -Mintel`. The Get Device Type sequence:
+
+- reads CCB status from `+0x54`;
+- masks the low six status bits and compares them with `1` (`CAM_REQ_CMP`);
+- branches to the failure path when the comparison is not equal;
+- only on success continues to parse the Get Device Type response.
+
+The failure-path diagnostic string is present in the binary:
+`Get Device Type ioctl returned rc=0 but CAM CCB status=... (not CAM_REQ_CMP); SCSI INQUIRY skipped`.
+
+The successful path's diagnostic string now says `Get Device Type CAM_REQ_CMP`.
+
+This confirms the source correction was compiled into the downloaded ELF. It does not prove that the kernel accepts the CCB or that the drive responds correctly.
+
+**Validation result:** compile and static binary gate verification PASS. Runtime and physical-drive behavior remain unverified. Do not treat this as console-test clearance.
