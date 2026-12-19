@@ -316,3 +316,44 @@ The FreeBSD `pass(4)` documentation states that when `CAM_PASS_ERR_RECOVER` is s
 - This does not change the CDB, data direction, transfer length, timeout, path tuple, or autosense layout.
 
 This is a conservative request simplification, not a claim that it resolves CAM status `0x2A` or the previous console shutdown. It requires a fresh build and static artifact review before any further decision. Console execution remains blocked.
+
+
+## Run #196 — revisão do artefato e CAM_DIS_AUTODISC — 2026-12-19
+
+Source commit: `ec1adcb51a31443bf9b929d27149646d7c9a0bb7`
+Source file: `src/ddd_reader_v112.c`
+GitHub Actions run #196: `50487588076`, conclusion `success`
+Build job: `155782921024`, all build and artifact-upload steps passed.
+Artifact: `DDD_Reader_v1.1.2-R_Stability_Bundle`, ID `17309123351`
+Artifact SHA-256: `517bd72c6a6d1f33a7ad34c95e23adc98e676145a75b5a27d988f3998e54a1de`
+Extracted reader ELF: 111,632 bytes.
+ELF SHA-256: `d43538e2de52f1e9d1e9af8b5316094babd6f5c39bc00f69669b8e1a8ab39397`
+
+### SDK flag verification
+
+The PS5 Payload SDK v0.50 `include/freebsd/cam/cam_ccb.h` defines:
+- `CAM_DIR_IN = 0x00000040`
+- `CAM_DEV_QFRZDIS = 0x00000400`
+- `CAM_PASS_ERR_RECOVER = 0x00010000`
+- `CAM_DIS_AUTODISC = 0x02000000`
+
+The source's request expression is `CAM_DIR_IN | CAM_DEV_QFRZDIS`, which is `0x00000440`. It does not set `CAM_PASS_ERR_RECOVER` or `CAM_DIS_AUTODISC`. The diagnostic checks the returned flags word for `0x02000000) and labels that returned bit as `CAM_DIS_AUTODISC`; it does not request the bit. The SDK describes it as “Disable auto disconnect”. Its presence in a returned flags word is separate from the CAM status field and is not itself a failure code.
+
+### Source-to-ELF checks
+
+The downloaded artifact ZIP was extracted and the exact ELF was hashed. ELF inspection confirms:
+- `sense_len=18` and `cdb_len=6` are written together at `+0x1E0) (little-endian bytes `12 06`);
+- embedded INQUIRY opcode `0x12` is written at `+0x1F0);
+- flags `0x440` are written at `+0x70);
+- completion fields are read at `+0x1E0), `+0x1E4), `+0x1E5), and `+0x1E8);
+- the binary contains the INQUIRY and CAM status diagnostic strings.
+
+The source also contained three diagnostic format strings with a double-escaped newline, causing literal backslash-n text instead of line breaks. Commit `a91bbd691a9b2b012e653d62666220cbd979d377` corrects those three format strings only. This is output formatting; it does not alter CCB construction or hardware interaction. A fresh build and artifact audit are required for that follow-up commit.
+
+### Gate decision
+
+**Run #196 build and source-to-artifact checks: PASS for the listed fields and flag interpretation.**
+
+**Current branch HEAD after the formatting-only follow-up: build pending.** The inspected ELF belongs to `ec1adcb`, not to `a91bbd6`. Do not substitute the previous ELF for the next commit's artifact.
+
+**Runtime/console gate: NOT CLEARED.** No PS5 execution or physical disc-read result is established by this static review. The prior abrupt console shutdown remains unresolved.
