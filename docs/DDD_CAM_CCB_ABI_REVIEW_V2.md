@@ -276,3 +276,24 @@ No further source-level mismatch was identified in the reviewed CCB header field
 **Static ABI review: PASS within the reviewed SDK v0.50 layout.**
 
 **Runtime safety and console execution: NOT CLEARED.** Static comparison cannot establish kernel acceptance, actual CAM status semantics on the target firmware, or that the previous hard shutdown is resolved. No new PS5 execution is authorized by this review. The current source remains a read-only diagnostic; no physical disc-read claim is made.
+
+
+## CAM status 0x2A and returned flag 0x02000000 — SDK v0.50 lookup
+
+Review date: 2026-12-19.
+
+The SDK v0.50 `cam.h` defines `CAM_STATUS_MASK = 0x3F` and explicitly leaves status values `0x20..0x32` unassigned. Therefore the previously observed masked CAM status `0x2A` is **not assigned a symbolic meaning by this SDK version**. It must not be relabelled as a timeout, invalid CCB, transport failure, or any other specific cause based on this header. The raw status is retained for target-firmware investigation.
+
+The SDK v0.50 `cam_ccb.h` identifies flag `0x02000000` as `CAM_DIS_AUTODISC` (“Disable auto disconnect”). The previously observed post-ioctl flags value `0x02010440` therefore contains the request flags `0x00010440` plus this named bit. This is a CCB flag, not part of the CAM status field. Its presence alone is not evidence of an error and does not explain status `0x2A`.
+
+### Diagnostic source update
+
+Commit `e2c5487b7971b4a01fd15011c68d7c812e3c9378` updates the INQUIRY diagnostic output:
+- explicitly labels masked CAM status `0x2A` as unassigned in SDK v0.50;
+- separately reports whether `CAM_DIS_AUTODISC` is set in the returned flags.
+
+This is a reporting clarification only; it does not change the CCB request, retry behavior, or hardware interaction.
+
+### Gate
+
+The SDK lookup resolves the symbolic interpretation of the returned flag and establishes that `0x2A` is unassigned in the SDK's CAM status table. It does **not** establish what the PS5 firmware or its CAM/SIM implementation does with that status. Runtime gate remains blocked; no console test is authorized by this change.
