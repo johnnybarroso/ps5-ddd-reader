@@ -221,7 +221,8 @@ static int cam_discovery(char *detail, size_t n) {
    printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
    dump_hex("SCSI sense data [0xE4..0xF5]",sense_preview,sizeof(sense_preview));
    printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x; CAM_DIS_AUTODISC=%s\\n",
-      cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after,\n      (flags_after&0x02000000U)?"set":"clear");
+      cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after,
+      (flags_after&0x02000000U)?"set":"clear");
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
    dump_hex("CCB sense/status/residual [0xe4..0xff]",frame+0xE4,0x1C);
