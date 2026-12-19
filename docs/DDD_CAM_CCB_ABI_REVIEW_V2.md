@@ -186,3 +186,20 @@ The disassembly (`objdump -d -Mintel`) confirms the following machine-code paths
 **Console/runtime gate: STILL BLOCKED.** This audit does not establish that the PS5 kernel accepts the CCB, that `/dev/cd0` exists or is the intended drive, that SCSI INQUIRY returns valid data, or that physical disc reading works. The lookup remains hard-coded to peripheral `cd`, unit `0`; it is not a general CAM-device enumerator. Do not treat this static audit as proof of reader operation or as physical-test clearance.
 
 The earlier F1 finding and the earlier “pending” validation sentence above are historical snapshots from before commits `89435db` and `300217b`; the later implementation and validation sections supersede those historical states.
+
+
+## Commit 3778953 — Path Inquiry failure exit semantics
+
+Review date: 2026-12-19  
+Source commit: `377895333272ff747bc1edb488cab13c15d9e983`  
+Source blob: `1e91b8330fd6a8a433999402534195d1ca5367be`
+
+A source review found that the Path Inquiry CAM-status failure branch emitted a diagnostic saying Get Device Type was skipped, but returned `0`. Since `main()` maps a zero return from `cam_discovery()` to process exit success, this could report a successful process exit even though the CAM diagnostic sequence had stopped before Get Device Type and SCSI INQUIRY.
+
+Correction: that branch now returns `-10`. This preserves the diagnostic detail while making the process exit nonzero through the existing `return (rc == 0) ? 0 : 1` mapping.
+
+Validation state at documentation time:
+- Source change committed to the working branch.
+- GitHub Actions for this commit and downloaded-artifact verification: pending.
+- No console execution is authorized by this source correction.
+- This change does not resolve the fixed `cd` / unit `0` lookup limitation and does not prove runtime CAM acceptance or physical disc reading.
