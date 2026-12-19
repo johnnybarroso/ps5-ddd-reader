@@ -150,3 +150,39 @@ The FreeBSD CAM `camcontrol` implementation checks the common CCB header status 
 - Source correction committed as `300217bad652bd120c46ecceb11b34e8e111b008`.
 - Source re-fetch/build validation and ELF disassembly are pending for this commit.
 - No console test is authorized by this review.
+
+
+## Commit 300217b — downloaded ELF static audit
+
+Audit date: 2026-12-19
+Source commit: `300217bad652bd120c46ecceb11b34e8e111b008`
+Source file: `src/ddd_reader_v112.c`
+Source blob: `2f83910acdd6c897cd7b3d08a79a14e82acea7de`
+GitHub Actions run: #180 (run ID `50482824611`), conclusion `success`
+Build job: `155768408241`, all steps completed successfully.
+Artifact: `DDD_Reader_v1.1.2-R_Stability_Bundle`, ID `17307821637`
+Artifact SHA-256: `fdd59abd86fe0d44f69065027c7cb621c26f5ed6f3c85263d84f9a43f319dad7`
+Extracted ELF: `DDD_Reader_v1.1.2.elf`, 111,632 bytes.
+ELF SHA-256: `0a5117cbca63d87bdd8f7c0031fd499e68cc4ec9857a2a98267804cc0f252f4a`
+
+### Binary-level findings
+
+The downloaded artifact ZIP digest matches the digest reported by GitHub. The extracted reader is ELF64, little-endian, x86-64, ET_DYN/PIE, and not stripped.
+
+The disassembly (`objdump -d -Mintel`) confirms the following machine-code paths:
+
+1. After a non-negative CAMGETPASSTHRU ioctl, the code reads CCB status from `+0x54`, GDEVLIST status from `+0xE4`, peripheral name from `+0xC8`, and unit from `+0xD8`.
+2. It masks CCB status with `0x3f`, compares against `1`, rejects GDEVLIST status `3`, and rejects an empty name. Each failed condition branches to the rejection path before path formatting and `open()`.
+3. After Path Inquiry, it reads status `+0x54`, masks with `0x3f`, and branches away from Get Device Type if the result is not `1`.
+4. On Path Inquiry success, it saves qwords `+0x60` and `+0x68`. Before Get Device Type, it clears the CCB, rotates the saved `+0x60` qword by 32 bits (the expected lane swap), restores `+0x68` unchanged, and sets func_code `2`.
+5. Get Device Type status `+0x54` is checked with the same low-six-bit mask and comparison against `1`. The failure branch skips parsing the response and skips SCSI INQUIRY.
+6. Before SCSI INQUIRY, the code restores the saved path tuple again, sets func_code `0x901`, timeout `10000`, data pointer `+0xD8`, transfer length `96` at `+0xE0`, CDB length `6` at `+0xF7`, embedded opcode `0x12` at `+0x100`, allocation length `0x60` at `+0x104`, and flags `0x10440` at `+0x70`.
+7. After SCSI ioctl, it separately checks ioctl failure and CAM CCB completion status before reporting success.
+
+### Audit decision
+
+**Static source-to-ELF audit: PASS for the reviewed control-flow and field writes.** The two CAMGETPASSTHRU status checks, early rejection branches, Path Inquiry/Get Device Type status gates, tuple restoration, and SCSI INQUIRY field offsets are present in the compiled ELF.
+
+**Console/runtime gate: STILL BLOCKED.** This audit does not establish that the PS5 kernel accepts the CCB, that `/dev/cd0` exists or is the intended drive, that SCSI INQUIRY returns valid data, or that physical disc reading works. The lookup remains hard-coded to peripheral `cd`, unit `0`; it is not a general CAM-device enumerator. Do not treat this static audit as proof of reader operation or as physical-test clearance.
+
+The earlier F1 finding and the earlier “pending” validation sentence above are historical snapshots from before commits `89435db` and `300217b`; the later implementation and validation sections supersede those historical states.
