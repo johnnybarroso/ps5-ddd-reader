@@ -141,9 +141,9 @@ static int cam_discovery(char *detail, size_t n) {
   peripheral_type=(unsigned)(p[8]&0x1fU);
   snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; raw@0xC4=0x%02x; peripheral_type@0xCC=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)p[0],peripheral_type,raw);
  }
- /* SCSI INQUIRY (6-byte CDB carried in ShellCore's 32-byte CDB slot).
-  * ShellCore's FUN_00a8e770 uses data-direction flag 0x80 for its
-  * device-to-host certificate reads; preserve its CAM flag combination. */
+ /* SCSI INQUIRY is a device-to-host transfer: CAM_DIR_IN (0x40).
+  * ShellCore's certificate-read helper is a separate reference; do not
+  * copy its direction flag into this request without matching semantics. */
  {
   uint8_t *data=(uint8_t*)NULL;
   uint32_t scsi_status, flags_before, flags_after;
