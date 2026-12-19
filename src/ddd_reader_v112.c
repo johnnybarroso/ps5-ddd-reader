@@ -217,10 +217,10 @@ static int cam_discovery(char *detail, size_t n) {
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
    hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),frame+0x1F0,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
-   printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x%s\\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU,((scsi_status&0x3fU)==0x2aU)?" (unassigned in SDK v0.50)":"");
-   printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
+   printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x%s\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU,((scsi_status&0x3fU)==0x2aU)?" (unassigned in SDK v0.50)":"");
+   printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\n",scsi_status_byte,sense_len,sense_resid,resid);
    dump_hex("SCSI sense data [0xE4..0xF5]",sense_preview,sizeof(sense_preview));
-   printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x; CAM_DIS_AUTODISC=%s\\n",
+   printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x; CAM_DIS_AUTODISC=%s\n",
       cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after,
       (flags_after&0x02000000U)?"set":"clear");
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
