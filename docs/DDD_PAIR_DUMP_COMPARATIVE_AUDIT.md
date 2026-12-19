@@ -152,3 +152,41 @@ Antes de qualquer alteração executável na CAM v1.1.2, obter e comparar:
 4. o resultado dessa comparação com os offsets de ShellCore já documentados.
 
 Somente após essa comparação será possível decidir se a implementação tipada pode substituir o CCB bruto. Mesmo com compilação bem-sucedida, a compatibilidade de runtime e o funcionamento físico do drive continuarão sem confirmação até testes controlados no hardware.
+
+
+## Addendum — confirmação do CAM v0x19 do SDK e correção do CDB (2026-12-19)
+
+Foi inspecionado o SDK efetivamente usado pelo workflow: `ps5-payload-dev/sdk`, release `v0.50`, arquivo `include/freebsd/cam/cam_ccb.h` e `include/freebsd/cam/scsi/scsi_pass.h`.
+
+Confirmações diretas dos headers:
+
+- `CAM_VERSION = 0x19`.
+- `CAMIOCOMMAND = _IOWR(CAM_VERSION, 2, union ccb)`.
+- `CAM_CDB_POINTER = 0x1`.
+- `CAM_DIR_IN = 0x40`, `CAM_DIR_OUT = 0x80`.
+- `CAM_DEV_QFRZDIS = 0x400`.
+- `CAM_PASS_ERR_RECOVER = 0x10000`.
+- `scsiio_cdb_ptr()` escolhe `cdb_io.cdb_ptr` quando CAM_CDB_POINTER está ligado; caso contrário, usa `cdb_io.cdb_bytes`.
+
+A estrutura `ccb_hdr` do SDK coloca `func_code` em `+0x50), `status` em `+0x54), `flags` em `+0x70) e `timeout` em `+0xB0). A estrutura `ccb_scsiio` coloca `data_ptr` em `+0xD8), `dxfer_len` em `+0xE0), `cdb_len` em `+0xF7) e a união `cdb_io` em `+0x100). Isso corresponde aos campos relevantes do CAM v0x19 e aos offsets de cabeçalho/transferência já observados no ShellCore.
+
+### Defeito confirmado na v1.1.2 anterior
+
+A v1.1.2 anterior gravava o ponteiro CDB em `+0x1F0), comprimento em `+0x1F8), um valor de 16 bits em `+0x1E0) e outro byte em `+0x20A). Esses locais não correspondem aos membros `cdb_io` e `cdb_len` de `ccb_scsiio` do SDK v0.50. A alocação de CCB de 0x4E0 bytes não tornava esses offsets corretos; os stores estavam fora dos campos CAM que pretendiam configurar.
+
+### Correção aplicada em fonte
+
+O bloco de SCSI INQUIRY em `src/ddd_reader_v112.c` foi corrigido para:
+
+- usar o CDB embutido em `frame+0x100`;
+- gravar `cdb_len=6` em `frame+0xF7`;
+- manter `data_ptr=+0xD8), `dxfer_len=+0xE0), `timeout=+0xB0);
+- não definir `CAM_CDB_POINTER`, em linha com o uso de CDB embutido identificado na rotina ShellCore;
+- remover os stores sem correspondência em `+0x1E0), `+0x1F0), `+0x1F8) e `+0x20A`;
+- manter `CAM_DIR_IN | CAM_DEV_QFRZDIS | CAM_PASS_ERR_RECOVER`.
+
+A direção IN é coerente com a leitura do buffer de resposta de INQUIRY. O código ainda é uma montagem manual de CCB; não foi convertido para `cam_fill_csio()` nesta revisão. A razão é preservar controle explícito sobre o layout até a validação de tamanho/alinhamento do CCB em compilação.
+
+### Limite da conclusão
+
+Os headers v0.50 são a fonte do SDK que o workflow instala e declaram CAM v0x19, o mesmo número observado na rotina ShellCore. Isso confirma a compatibilidade nominal da versão e os offsets descritos acima. Ainda não demonstra que todos os detalhes internos do kernel PS5 correspondem byte a byte ao SDK, nem valida runtime. A alteração precisa passar pelo build CI; nenhum ELF CAM deve ser executado no console até revisão do resultado e avaliação de estabilidade.
