@@ -220,7 +220,7 @@ static int cam_discovery(char *detail, size_t n) {
    printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x\\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU);
    printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
    dump_hex("SCSI sense data [0xE4..0xF5]",sense_preview,sizeof(sense_preview));
-   printf("embedded CDB@0x100 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
+   printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
       cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
@@ -229,7 +229,7 @@ static int cam_discovery(char *detail, size_t n) {
    dump_hex("CCB embedded CDB [0x1f0..0x1f5]",frame+0x1F0,6);
    dump_hex("ACTUAL EMBEDDED CDB",frame+0x1F0,6);
    dump_hex("INQUIRY response buffer",data,96);
-   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; embeddedCDB@0x100 len=%u CDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
+   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; embeddedCDB@0x1F0 len=%u CDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
       path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,cdb_len,cdb_actual_preview,
       (unsigned long long)data_addr,dxfer_len,data_preview);
    {
