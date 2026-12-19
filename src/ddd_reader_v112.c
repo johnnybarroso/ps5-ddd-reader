@@ -195,7 +195,7 @@ static int cam_discovery(char *detail, size_t n) {
   *(uint8_t*)(frame+0x1E1)=6;              /* ccb_scsiio.cdb_len */
   frame[0x1F0]=0x12;                      /* embedded INQUIRY CDB */
   frame[0x1F4]=96;                        /* allocation length */
-  flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
+  flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS; /* no error-recovery retries requested */
   *(uint32_t*)(frame+0x70)=flags_before;
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
@@ -220,8 +220,8 @@ static int cam_discovery(char *detail, size_t n) {
    printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x%s\\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU,((scsi_status&0x3fU)==0x2aU)?" (unassigned in SDK v0.50)":"");
    printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
    dump_hex("SCSI sense data [0xE4..0xF5]",sense_preview,sizeof(sense_preview));
-   printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
-      cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
+   printf("embedded CDB@0x1F0 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x; CAM_DIS_AUTODISC=%s\\n",
+      cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after,\n      (flags_after&0x02000000U)?"set":"clear");
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
    dump_hex("CCB sense/status/residual [0xe4..0xff]",frame+0xE4,0x1C);
