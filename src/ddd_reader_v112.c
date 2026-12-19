@@ -80,7 +80,6 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
 }
 
 #define CAMGETPASSTHRU 0xC4E01903UL
-#define CAMIOCOMMAND 0xC4E01902UL
 #define CAM_FRAME_SIZE 0x4E0
 
 static void hex_preview(char *out, size_t out_size, const uint8_t *p, size_t n)
@@ -104,9 +103,14 @@ static void dump_hex(const char *label, const uint8_t *p, size_t n)
     }
     printf("\n");
 }
+static uint64_t swap_u32_halves(uint64_t value)
+{
+ return (value << 32) | (value >> 32);
+}
+
 static int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
- uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status, ccb_status, device_type_status; uint64_t path_field0, path_field1;
+ uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status, ccb_status, device_type_status; uint64_t path_tuple_60, path_tuple_68;
  if(xpt<0){snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",errno,strerror(errno));return -1;}
  if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
  memset(frame,0,CAM_FRAME_SIZE);
@@ -123,14 +127,22 @@ static int cam_discovery(char *detail, size_t n) {
  memset(frame,0,CAM_FRAME_SIZE); *(uint32_t*)(frame+0x50)=4;
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  if(rc<0){saved=errno;snprintf(detail,n,"Path Inquiry on %s failed: errno=%d (%s)",path,saved,strerror(saved));close(pass);free(frame);close(xpt);return -5;}
- ccb_status=*(uint32_t*)(frame+0x54); path_field0=*(uint64_t*)(frame+0x114); path_field1=*(uint64_t*)(frame+0x124);
+ ccb_status=*(uint32_t*)(frame+0x54);
+ /* ShellCore FUN_0159bb10 preserves the Path Inquiry CCB header tuple:
+  * qword +0x60 is lane-swapped before reuse; qword +0x68 is copied as-is. */
+ path_tuple_60=*(uint64_t*)(frame+0x60);
+ path_tuple_68=*(uint64_t*)(frame+0x68);
  if ((ccb_status & 0x3fU) != 1U) {
-  snprintf(detail,n,"CAM PASS: %s; Path Inquiry ioctl accepted; CCB status@0x54=0x%08x; PI data@0x114=0x%016llx @0x124=0x%016llx; Get Device Type skipped (Path Inquiry not CAM_REQ_CMP)",path,ccb_status,(unsigned long long)path_field0,(unsigned long long)path_field1);
+  snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB status@0x54=0x%08x; returned header tuple@0x60=0x%016llx @0x68=0x%016llx; Get Device Type skipped (Path Inquiry not CAM_REQ_CMP)",path,ccb_status,(unsigned long long)path_tuple_60,(unsigned long long)path_tuple_68);
   close(pass);free(frame);close(xpt);return 0;
  }
- /* ShellCore submits a second read-only CCB with function code 2 (Get Device Type).
-  * The returned fields below map to its stack locals in FUN_0159bb10. */
- memset(frame,0,CAM_FRAME_SIZE); *(uint32_t*)(frame+0x50)=2;
+ /* Reproduce ShellCore's dataflow: FUN_0159bb10 saves the Path Inquiry
+  * header qword at +0x60, then FUN_0159b240 swaps its two 32-bit lanes
+  * when restoring it. The +0x68 qword is restored unchanged. */
+ memset(frame,0,CAM_FRAME_SIZE);
+ *(uint32_t*)(frame+0x50)=2;
+ *(uint64_t*)(frame+0x60)=swap_u32_halves(path_tuple_60);
+ *(uint64_t*)(frame+0x68)=path_tuple_68;
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  if(rc<0){saved=errno;snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl failed: errno=%d (%s)",path,ccb_status,saved,strerror(saved));close(pass);free(frame);close(xpt);return -6;}
  device_type_status=*(uint32_t*)(frame+0x54);
