@@ -110,7 +110,7 @@ static uint64_t swap_u32_halves(uint64_t value)
 
 static int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
- uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,status, ccb_status, device_type_status; uint64_t path_tuple_60, path_tuple_68;
+ uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,gdevlist_status,gdevlist_ccb_status, ccb_status, device_type_status; uint64_t path_tuple_60, path_tuple_68;
  if(xpt<0){snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",errno,strerror(errno));return -1;}
  if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
  memset(frame,0,CAM_FRAME_SIZE);
@@ -119,8 +119,14 @@ static int cam_discovery(char *detail, size_t n) {
  *(uint32_t*)(frame+0xD8)=0;
  errno=0; rc=ioctl(xpt,CAMGETPASSTHRU,frame);
  if(rc<0){saved=errno;snprintf(detail,n,"CAMGETPASSTHRU errno=%d (%s)",saved,strerror(saved));free(frame);close(xpt);return -2;}
- status=*(uint32_t*)(frame+0xE4); memcpy(name,frame+0xC8,16); unit=*(uint32_t*)(frame+0xD8);
- if(status==3||!name[0]){snprintf(detail,n,"no passthrough: status=%u name='%s' unit=%u",status,name,unit);free(frame);close(xpt);return -3;}
+ gdevlist_ccb_status=*(uint32_t*)(frame+0x54);
+ gdevlist_status=*(uint32_t*)(frame+0xE4);
+ memcpy(name,frame+0xC8,16); unit=*(uint32_t*)(frame+0xD8);
+ if ((gdevlist_ccb_status & 0x3fU) != 1U || gdevlist_status == 3U || !name[0]) {
+  snprintf(detail,n,"CAMGETPASSTHRU rejected: ioctl rc=0; CCB status@0x54=0x%08x; GDEVLIST status@0xE4=%u; name='%s' unit=%u",
+           gdevlist_ccb_status,gdevlist_status,name,unit);
+  free(frame);close(xpt);return -3;
+ }
  snprintf(path,sizeof(path),"/dev/%.16s%u",name,unit);
  pass=open(path,O_RDWR);
  if(pass<0){saved=errno;snprintf(detail,n,"discovered %s; open errno=%d (%s)",path,saved,strerror(saved));free(frame);close(xpt);return -4;}
