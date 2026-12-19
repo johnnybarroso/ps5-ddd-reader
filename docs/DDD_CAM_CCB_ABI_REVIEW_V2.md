@@ -89,12 +89,20 @@ Open:
 - Hard-coded `cd` / unit 0 limits device discovery.
 - This review does not prove runtime acceptance of the CCB by the PS5 kernel or physical drive behavior.
 
-## Recommended next source change
+## Implemented source correction
 
-Make Get Device Type reporting status-aware and explicitly preserve the distinction between:
-1. ioctl transport result;
-2. CAM CCB completion status;
-3. validity of the Get Device Type response;
-4. whether SCSI INQUIRY was attempted independently.
+Commit `89435db1412fa300a76481c751baf39c97fa9b88` updates `src/ddd_reader_v112.c`:
 
-Then compile and re-run the static ELF audit against the resulting commit. Do not treat this source review as console-test clearance.
+- after a non-negative Get Device Type ioctl return, it now checks `(device_type_status & 0x3fU) == CAM_REQ_CMP`;
+- if CAM completion failed, it reports ioctl success separately from the CAM status, skips parsing the Get Device Type response, skips SCSI INQUIRY, and releases the open descriptors and CCB buffer;
+- on CAM completion success, the diagnostic wording now says `Get Device Type CAM_REQ_CMP`, not merely “ioctl accepted”.
+
+This is a conservative gate: SCSI INQUIRY is not attempted unless Get Device Type completed successfully. The change does not establish runtime behavior.
+
+## Validation status after correction
+
+- Source was re-fetched from commit `89435db` and the new status gate was confirmed in the committed file.
+- No GitHub Actions run was returned for this SHA for either `pull_request` or `push` events at the time of this review.
+- Therefore this correction is **not yet compiled or binary-audited**.
+
+Next: obtain a workflow run for `89435db`, inspect its job result and artifact, then repeat the ELF disassembly checks. Do not treat this source review as console-test clearance.
