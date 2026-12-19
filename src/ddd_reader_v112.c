@@ -168,6 +168,12 @@ static int cam_discovery(char *detail, size_t n) {
    * cdb_len=0xF7, cdb_io=0x100, data_ptr=0xD8, dxfer_len=0xE0.
    * ShellCore uses the embedded CDB slot, so do not set CAM_CDB_POINTER. */
   memset(frame,0,CAM_FRAME_SIZE);
+  /* FUN_00a8e770 also obtains a fresh CCB through FUN_0159b240.
+   * That allocator restores the same saved CAM path tuple before
+   * submitting XPT_SCSI_IO. Preserve the tuple here as well; otherwise
+   * this memset would discard the selected path/target/LUN. */
+  *(uint64_t*)(frame+0x60)=swap_u32_halves(path_tuple_60);
+  *(uint64_t*)(frame+0x68)=path_tuple_68;
   *(uint32_t*)(frame+0x50)=0x901;          /* XPT_SCSI_IO */
   *(uint32_t*)(frame+0xB0)=10000;          /* 10 s, ShellCore value */
   *(uint64_t*)(frame+0xD8)=(uint64_t)(uintptr_t)data;
