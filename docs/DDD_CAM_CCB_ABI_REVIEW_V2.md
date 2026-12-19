@@ -385,3 +385,38 @@ ELF SHA-256: `e13704e64b983ff5501bfca05a9894ad95673b25575105eb74ca53ed8156f835`
 **Run #197 build and static artifact verification: PASS** for the formatting fix and the listed CCB field writes/reads.
 
 This audit does not prove runtime CAM acceptance, a successful SCSI INQUIRY response, or physical disc reading. The previous abrupt console shutdown remains unresolved; console execution gate stays blocked.
+
+
+## First reported PS5 runtime observation — ELF from Run #197
+
+Date reported: 2026-12-19  
+Binary: `DDD_Reader_v1.1.2.elf` built from source commit `a91bbd691a9b2b012e653d62666220cbd979d377`  
+Evidence: user-provided photograph of the PS5 notification.
+
+### Values visible in the notification
+
+- DDD pairing status: `2 (NOT_PAIRED)`.
+- CAM pass device: `/dev/pass0`.
+- ioctl return: `0`; errno: `0`.
+- CCB status at `+0x54`: `0x0000002A`; masked status: `0x2A`.
+- Request flags: `0x00000440`; returned flags: `0x02000440`.
+- Embedded CDB at `+0x1F0`, length 6: `12 00 00 00 60 00`.
+- Data buffer length: 96 bytes; displayed preview is all zero.
+- SCSI status byte: `0x00`.
+- sense length: 18; sense residual: 0; transfer residual: 0.
+- Displayed 18-byte sense preview is all zero.
+
+### Interpretation boundaries
+
+1. The system call returned non-negative (`ioctl=0`), but the CAM CCB status is `0x2A), not `CAM_REQ_CMP (0x01)`. The CAM operation therefore cannot be recorded as a successful completion.
+2. SDK v0.50 leaves CAM status values `0x20..0x32` unassigned. `0x2A` must remain an unresolved target-firmware status; this observation alone does not identify its cause.
+3. The returned flags contain `0x02000000`, which SDK v0.50 names `CAM_DIS_AUTODISC`. This is distinct from the CAM status and is not, by itself, proof of failure cause.
+4. The embedded INQUIRY CDB is visibly configured as expected. This supports that the diagnostic constructed the six-byte INQUIRY command in the CCB; it does not prove that the target executed or completed it.
+5. The all-zero data preview, together with a non-success CAM status, does not establish a valid INQUIRY response. The zero SCSI status, zero residual, and zero sense bytes must not be interpreted as a successful device response when CAM completion failed.
+6. Pairing status `NOT_PAIRED` is a separate DDD status observation; it does not explain the CAM status and does not demonstrate a reader fault.
+
+### Runtime gate
+
+**Observed runtime result: CAM CCB completion remains unsuccessful/unresolved; SCSI INQUIRY response not demonstrated. Physical disc reading is not demonstrated.**
+
+Do not repeat the payload execution merely to collect another sample. Preserve this notification and any available full stdout/log output. Further work should remain offline: inspect the exact CCB construction and compare it against SDK/ShellCore evidence before considering another target execution. This observation does not authorize another console test.
