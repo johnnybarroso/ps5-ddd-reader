@@ -177,8 +177,9 @@ static int cam_discovery(char *detail, size_t n) {
   }
   memset(data,0,96);
   /* CAM v0x19 ccb_scsiio layout from PS5 Payload SDK v0.50:
-   * cdb_len=0xF7, cdb_io=0x100, data_ptr=0xD8, dxfer_len=0xE0.
-   * ShellCore uses the embedded CDB slot, so do not set CAM_CDB_POINTER. */
+   * ccb_scsiio offsets from SDK v0.50: sense_data=0xE4, sense_len=0x1E0,
+   * cdb_len=0x1E1, scsi_status=0x1E4, sense_resid=0x1E5,
+   * resid=0x1E8, embedded cdb_io=0x1F0. Do not set CAM_CDB_POINTER. */
   memset(frame,0,CAM_FRAME_SIZE);
   /* FUN_00a8e770 also obtains a fresh CCB through FUN_0159b240.
    * That allocator restores the same saved CAM path tuple before
@@ -190,30 +191,31 @@ static int cam_discovery(char *detail, size_t n) {
   *(uint32_t*)(frame+0xB0)=10000;          /* 10 s, ShellCore value */
   *(uint64_t*)(frame+0xD8)=(uint64_t)(uintptr_t)data;
   *(uint32_t*)(frame+0xE0)=96;
-  *(uint8_t*)(frame+0xF7)=6;               /* ccb_scsiio.cdb_len */
-  frame[0x100]=0x12;                      /* INQUIRY */
-  frame[0x104]=96;                        /* allocation length */
+  *(uint8_t*)(frame+0x1E0)=18;              /* request SSD_MIN_SIZE autosense */
+  *(uint8_t*)(frame+0x1E1)=6;              /* ccb_scsiio.cdb_len */
+  frame[0x1F0]=0x12;                      /* embedded INQUIRY CDB */
+  frame[0x1F4]=96;                        /* allocation length */
   flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
   *(uint32_t*)(frame+0x70)=flags_before;
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
   flags_after=*(uint32_t*)(frame+0x70);
-  /* ccb_scsiio tail fields from PS5 Payload SDK v0.50:
-   * sense_data +0xE4, sense_len +0xF6, cdb_len +0xF7,
-   * scsi_status +0xFA, sense_resid +0xFB, resid +0xFC. */
-  sense_len=frame[0xF6];
-  scsi_status_byte=frame[0xFA];
-  sense_resid=frame[0xFB];
-  resid=*(uint32_t*)(frame+0xFC);
+  /* ccb_scsiio completion fields: sense_data +0xE4, sense_len +0x1E0,
+   * cdb_len +0x1E1, scsi_status +0x1E4, sense_resid +0x1E5,
+   * resid +0x1E8, embedded cdb_io +0x1F0. */
+  sense_len=frame[0x1E0];
+  scsi_status_byte=frame[0x1E4];
+  sense_resid=frame[0x1E5];
+  resid=*(uint32_t*)(frame+0x1E8);
   memcpy(sense_preview,frame+0xE4,sizeof(sense_preview));
   {
    char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
    uint64_t data_addr=*(uint64_t*)(frame+0xd8);
-   uint32_t cdb_len=*(uint8_t*)(frame+0xf7);
+   uint32_t cdb_len=*(uint8_t*)(frame+0x1E1);
    uint32_t dxfer_len=*(uint32_t*)(frame+0xe0);
 
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
-   hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),frame+0x100,6);
+   hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),frame+0x1F0,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
    printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x\\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU);
    printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
@@ -223,8 +225,9 @@ static int cam_discovery(char *detail, size_t n) {
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
    dump_hex("CCB sense/status/residual [0xe4..0xff]",frame+0xE4,0x1C);
-   dump_hex("CCB CDB length and embedded CDB [0xf7..0x10f]",frame+0xf7,0x19);
-   dump_hex("ACTUAL EMBEDDED CDB",frame+0x100,6);
+   dump_hex("CCB sense length/status/residual [0x1e0..0x1eb]",frame+0x1E0,0x0C);
+   dump_hex("CCB embedded CDB [0x1f0..0x1f5]",frame+0x1F0,6);
+   dump_hex("ACTUAL EMBEDDED CDB",frame+0x1F0,6);
    dump_hex("INQUIRY response buffer",data,96);
    (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; embeddedCDB@0x100 len=%u CDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
       path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,cdb_len,cdb_actual_preview,
