@@ -12,10 +12,13 @@ ONLINE_ELF := DDD_Sony_Online_Pairing_v0.1.0.elf
 ONLINE_V020_ELF := DDD_Sony_Online_Pairing_v0.2.0.elf
 DDD_V109_ELF := DDD_Reader_v1.0.9.elf
 DDD_V110_ELF := DDD_Reader_v1.1.0.elf
+DDD_V111_ELF := DDD_Reader_v1.1.1.elf
+DDD_V112_ELF := DDD_Reader_v1.1.2.elf
+DDD_V112R_ELF := DDD_Reader_v1.1.2-R.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V112R_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -32,8 +35,17 @@ $(DDD_V109_ELF): src/ddd_reader_v100.c
 $(DDD_V110_ELF): src/ddd_reader_v110.c
 	$(CC) $(CFLAGS) -o $@ $<
 
+$(DDD_V111_ELF): src/ddd_reader_v111.c
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(DDD_V112_ELF): src/ddd_reader_v112.c
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(DDD_V112R_ELF): src/ddd_reader_v112r.c
+	$(CC) $(CFLAGS) -o $@ $<
+
 clean:
-	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF)
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V112R_ELF)
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
