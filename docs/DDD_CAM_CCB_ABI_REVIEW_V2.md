@@ -420,3 +420,50 @@ Evidence: user-provided photograph of the PS5 notification.
 **Observed runtime result: CAM CCB completion remains unsuccessful/unresolved; SCSI INQUIRY response not demonstrated. Physical disc reading is not demonstrated.**
 
 Do not repeat the payload execution merely to collect another sample. Preserve this notification and any available full stdout/log output. Further work should remain offline: inspect the exact CCB construction and compare it against SDK/ShellCore evidence before considering another target execution. This observation does not authorize another console test.
+
+
+## Ghidra ShellCore comparison — user export DDD_CAM_Context.txt
+
+Source analyzed: user-provided Ghidra export of `SceShellCore.elf` (x86:LE:64, image base 0).
+Relevant functions and observations:
+
+### `FUN_0159b240` — CCB allocation/path restoration
+- Allocates `0x4E0) bytes.
+- Clears the first `0xC8) bytes (six 32-byte stores plus an 8-byte store at +0xC0).
+- Restores path tuple qword at CCB +0x60 with lane swap and qword at +0x68 without swap.
+- This is consistent with the path tuple restoration strategy already implemented in the project.
+
+### `FUN_00a8e770` — generic SCSI helper
+- Sets `func_code=0x901` at +0x50.
+- Sets `timeout=10000) at +0xB0.
+- Sets `data_ptr` at +0xD8 and transfer length at +0xE0.
+- Sets flags to `param_5 | 0x10400` at +0x70.
+- Writes CDB address at +0x1F0 and CDB length at +0x1F8.
+- Clears a number of CCB regions beginning at +0xC8 through +0x200 before filling the request.
+- Submits through `FUN_0159b220`.
+- Tests CAM completion with `(status & 0x3f) == 1`.
+- On non-success, only invokes sense parser `FUN_0159ea80` for a specific masked status `0x8c), SCSI status `0x02`, and when the relevant status flag bits are clear.
+
+### `FUN_00a8de80` — actual helper callers
+- Opens `/dev/cd0`.
+- Allocates a 0x4000-byte buffer.
+- First command CDB begins `A3 E0 14 2A 00 ...`, transfer length 0x14, flags argument 0x80.
+- Second command CDB begins `A4 E0 2A E4 00 ...`, transfer length 0xE4, flags argument 0x40.
+- These are certificate/nonce-related commands, not SCSI INQUIRY. Their pointer-CDB and direction/flag choices must not be copied blindly to INQUIRY.
+
+### `FUN_00a8e460`
+- Opens `/dev/ddd`, issues ioctl `0xC0284401` for nonce, calls `FUN_00a8de80`, and conditionally issues `0xC0284406`.
+- This confirms the inspected helper is part of the DDD certificate path, not a general demonstration of how ShellCore issues INQUIRY.
+
+### Comparison with DDD Reader runtime observation
+The user's PS5 notification showed CAM status `0x2A), request flags `0x440), returned flags `0x02000440), embedded INQUIRY CDB `12 00 00 00 60 00`, and zeroed data/sense previews. The CCB status therefore fails the same low-six-bit success test used by ShellCore. The zero SCSI status and zero residual cannot be treated as a successful INQUIRY response.
+
+### Important limits
+- ShellCore's helper sets `0x10400 | param_5`; this includes `CAM_PASS_ERR_RECOVER` and `CAM_DEV_QFRZDIS` plus caller-supplied flags. The actual helper callers pass 0x80 and 0x40. This is a different command path and does not establish that the DDD Reader's one-shot INQUIRY should enable error recovery.
+- The helper uses a CDB pointer, but its callers are A3/A4 certificate commands. This is not evidence that INQUIRY must use pointer mode.
+- No specific cause for CAM status `0x2A` is identified by this export.
+
+### Next offline Ghidra targets
+Inspect `FUN_0159b220` (CAMIOCOMMAND ioctl wrapper), `tIhsqj0qsFE_k_g` / address `0x0159b2b0` (CCB release/cleanup), and `FUN_0159ea80` (sense parser), including their callers and any status/flag handling. Also inspect the full function `FUN_0159b220` and the allocation/zeroing path to verify the exact CCB frame passed to ioctl.
+
+**Runtime gate remains NOT CLEARED.** No additional console execution is authorized by this static comparison.
