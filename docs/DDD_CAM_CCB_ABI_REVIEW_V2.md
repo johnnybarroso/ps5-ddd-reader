@@ -203,3 +203,45 @@ Validation state at documentation time:
 - GitHub Actions for this commit and downloaded-artifact verification: pending.
 - No console execution is authorized by this source correction.
 - This change does not resolve the fixed `cd` / unit `0` lookup limitation and does not prove runtime CAM acceptance or physical disc reading.
+
+
+## Full ccb_scsiio layout audit — commit b7acb0e
+
+Audit date: 2026-12-19
+Source commit: `b7acb0eb7c7c805b82cbbdbb0e3c6392144744a8`
+SDK reference: PS5 Payload SDK v0.50, `include/freebsd/cam/cam_ccb.h`
+
+### Corrected structure offsets
+
+The earlier diagnostic implementation incorrectly treated the embedded CDB as residing at `+0x100` and read the SCSI completion tail at `+0xF6..+0xFC`. The SDK's `struct ccb_scsiio` shows that these offsets were wrong: `+0xE4` begins the 252-byte `sense_data` field, while `sense_len`, `cdb_len`, `scsi_status`, `sense_resid`, `resid`, and `cdb_io` follow that full sense-data area.
+
+The source now uses:
+- `sense_data`: `+0xE4` (252 bytes; preview reads first 18 bytes)
+- `sense_len`: `+0x1E0` (set to 18 to request SSD_MIN_SIZE autosense)
+- `cdb_len`: `+0x1E1` (6)
+- `scsi_status`: `+0x1E4`
+- `sense_resid`: `+0x1E5`
+- `resid`: `+0x1E8`
+- embedded `cdb_io.cdb_bytes`: `+0x1F0` (INQUIRY opcode `0x12`, allocation length `0x60` at `+0x1F4`)
+
+The old offsets are no longer referenced by the SCSI diagnostic code. The CCB is zeroed before setup, the 96-byte data buffer is 32-byte aligned, the saved CAM path tuple is restored, and `CAM_CDB_POINTER` remains clear so the embedded CDB is selected.
+
+### Header and request review
+
+- Header fields used by the request remain at the previously mapped offsets: func_code `+0x50`, status `+0x54`, path tuple `+0x60/+0x68`, flags `+0x70`, timeout `+0xB0`, data pointer `+0xD8`, transfer length `+0xE0`.
+- INQUIRY is configured as a 96-byte device-to-host transfer with a 6-byte embedded CDB and 10-second timeout.
+- Autosense request length is 18 bytes; the backing sense_data field is the full 252-byte SDK structure.
+- The source does not set the pointer-CDB flag.
+
+### Validation status
+
+- GitHub Actions run #188 (run ID `50486644860`) for commit `b7acb0eb7c7c805b82cbbdbb0e3c6392144744a8`: completed successfully; build and artifact upload passed.
+- Downloaded artifact ZIP digest reported by GitHub: `9e5011ad42cf389e499d70d44ed40c99b0f34834b37f7cf37e3b7e1cef466c7d`.
+- Extracted reader ELF SHA-256: `2b43fe18d062056fc17f200a11f9047389d54db08af2bab06d3e062e97f1bc7c`.
+- Static inspection confirmed the corrected offsets and embedded CDB location in the source-built ELF.
+
+### Gate decision
+
+**SDK-layout/source-to-build review: PASS for the corrected ccb_scsiio field offsets.**
+
+**Runtime/console test gate: NOT CLEARED.** This review does not establish that the PS5 kernel accepts this CCB, that the CAM path tuple is accepted at runtime, that autosense is populated, or that the drive responds to INQUIRY. Because prior console tests included an abrupt shutdown, do not execute another build until a separate safety review of the complete CCB initialization and ShellCore comparison is recorded. No physical disc-read capability is claimed.
