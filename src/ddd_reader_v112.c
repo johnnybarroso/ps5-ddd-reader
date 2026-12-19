@@ -33,7 +33,7 @@ static void notify_user(const char *message) { notify_request_t req; memset(&req
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
 #define CAMIOCOMMAND           0xC4E01902UL
 #define CAM_CCB_SIZE           0x4E0
-#define #define CAM_DIR_IN              0x00000040U
+#define CAM_DIR_IN              0x00000040U
 #define CAM_DEV_QFRZDIS         0x00000400U
 #define CAM_PASS_ERR_RECOVER    0x00010000U
 
@@ -170,7 +170,6 @@ static int cam_discovery(char *detail, size_t n) {
   flags_after=*(uint32_t*)(frame+0x70);
   {
    char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
-   uint64_t cdb_addr=(uint64_t)(uintptr_t)(frame+0x100);
    uint64_t data_addr=*(uint64_t*)(frame+0xd8);
    uint32_t cdb_len=*(uint8_t*)(frame+0xf7);
    uint32_t dxfer_len=*(uint32_t*)(frame+0xe0);
