@@ -146,12 +146,16 @@ static int cam_discovery(char *detail, size_t n) {
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  if(rc<0){saved=errno;snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl failed: errno=%d (%s)",path,ccb_status,saved,strerror(saved));close(pass);free(frame);close(xpt);return -6;}
  device_type_status=*(uint32_t*)(frame+0x54);
+ if ((device_type_status & 0x3fU) != 1U) {
+  snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl returned rc=0 but CAM CCB status=0x%08x (not CAM_REQ_CMP); SCSI INQUIRY skipped",path,ccb_status,device_type_status);
+  close(pass);free(frame);close(xpt);return -9;
+ }
  {
   uint8_t *p=frame+0xC4; char raw[217]; size_t i; unsigned peripheral_type;
   for(i=0;i<72;i++) (void)snprintf(raw+i*3,4,"%02x ",p[i]);
   raw[sizeof(raw)-1]='\0';
   peripheral_type=(unsigned)(p[8]&0x1fU);
-  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type ioctl accepted; CCB=0x%08x; raw@0xC4=0x%02x; peripheral_type@0xCC=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)p[0],peripheral_type,raw);
+  snprintf(detail,n,"CAM PASS: %s; PI CCB=0x%08x; Get Device Type CAM_REQ_CMP; CCB=0x%08x; raw@0xC4=0x%02x; peripheral_type@0xCC=0x%02x; response[0xC4..0x10B]=%s",path,ccb_status,device_type_status,(unsigned)p[0],peripheral_type,raw);
  }
  /* SCSI INQUIRY is a device-to-host transfer: CAM_DIR_IN (0x40).
   * ShellCore's certificate-read helper is a separate reference; do not
