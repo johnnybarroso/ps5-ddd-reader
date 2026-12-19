@@ -168,7 +168,9 @@ static int cam_discovery(char *detail, size_t n) {
   * copy its direction flag into this request without matching semantics. */
  {
   uint8_t *data=(uint8_t*)NULL;
-  uint32_t scsi_status, flags_before, flags_after;
+  uint32_t scsi_status, flags_before, flags_after, resid;
+  uint8_t scsi_status_byte, sense_len, sense_resid;
+  uint8_t sense_preview[18];
   if(posix_memalign((void**)&data,32,96)!=0) {
    snprintf(detail,n,"SCSI INQUIRY data buffer allocation failed");
    close(pass);free(frame);close(xpt);return -7;
@@ -196,6 +198,14 @@ static int cam_discovery(char *detail, size_t n) {
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
   flags_after=*(uint32_t*)(frame+0x70);
+  /* ccb_scsiio tail fields from PS5 Payload SDK v0.50:
+   * sense_data +0xE4, sense_len +0xF6, cdb_len +0xF7,
+   * scsi_status +0xFA, sense_resid +0xFB, resid +0xFC. */
+  sense_len=frame[0xF6];
+  scsi_status_byte=frame[0xFA];
+  sense_resid=frame[0xFB];
+  resid=*(uint32_t*)(frame+0xFC);
+  memcpy(sense_preview,frame+0xE4,sizeof(sense_preview));
   {
    char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
    uint64_t data_addr=*(uint64_t*)(frame+0xd8);
@@ -205,11 +215,14 @@ static int cam_discovery(char *detail, size_t n) {
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
    hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),frame+0x100,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
-   printf("INQUIRY ioctl_rc=%d errno=%d status@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
+   printf("INQUIRY ioctl_rc=%d errno=%d CAM_status=0x%08x masked=0x%02x\\n",rc,rc<0?saved:0,scsi_status,scsi_status&0x3fU);
+   printf("SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u\\n",scsi_status_byte,sense_len,sense_resid,resid);
+   dump_hex("SCSI sense data [0xE4..0xF5]",sense_preview,sizeof(sense_preview));
    printf("embedded CDB@0x100 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
       cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
    dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
+   dump_hex("CCB sense/status/residual [0xe4..0xff]",frame+0xE4,0x1C);
    dump_hex("CCB CDB length and embedded CDB [0xf7..0x10f]",frame+0xf7,0x19);
    dump_hex("ACTUAL EMBEDDED CDB",frame+0x100,6);
    dump_hex("INQUIRY response buffer",data,96);
