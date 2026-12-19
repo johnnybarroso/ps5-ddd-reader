@@ -140,7 +140,7 @@ static int cam_discovery(char *detail, size_t n) {
  path_tuple_68=*(uint64_t*)(frame+0x68);
  if ((ccb_status & 0x3fU) != 1U) {
   snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB status@0x54=0x%08x; returned header tuple@0x60=0x%016llx @0x68=0x%016llx; Get Device Type skipped (Path Inquiry not CAM_REQ_CMP)",path,ccb_status,(unsigned long long)path_tuple_60,(unsigned long long)path_tuple_68);
-  close(pass);free(frame);close(xpt);return 0;
+  close(pass);free(frame);close(xpt);return -10;
  }
  /* Reproduce ShellCore's dataflow: FUN_0159bb10 saves the Path Inquiry
   * header qword at +0x60, then FUN_0159b240 swaps its two 32-bit lanes
