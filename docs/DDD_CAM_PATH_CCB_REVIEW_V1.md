@@ -1,3 +1,5 @@
+> **Status: superseded.** This review is retained as a historical record. Use `DDD_CAM_CCB_ABI_REVIEW_V2.md` for the current CAM/CCB findings and gate decision.
+
 # DDD Reader — CAM path and CCB review (stage 2)
 
 Date: 2026-12-19
