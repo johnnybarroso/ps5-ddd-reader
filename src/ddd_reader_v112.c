@@ -33,8 +33,7 @@ static void notify_user(const char *message) { notify_request_t req; memset(&req
 #define DDD_GET_PAIRING_STATUS 0xC0284406UL
 #define CAMIOCOMMAND           0xC4E01902UL
 #define CAM_CCB_SIZE           0x4E0
-#define CAM_CDB_POINTER         0x00000001U
-#define CAM_DIR_IN              0x00000040U
+#define #define CAM_DIR_IN              0x00000040U
 #define CAM_DEV_QFRZDIS         0x00000400U
 #define CAM_PASS_ERR_RECOVER    0x00010000U
 
@@ -146,59 +145,53 @@ static int cam_discovery(char *detail, size_t n) {
   * ShellCore's FUN_00a8e770 uses data-direction flag 0x80 for its
   * device-to-host certificate reads; preserve its CAM flag combination. */
  {
-  uint8_t *cdb=(uint8_t*)NULL, *data=(uint8_t*)NULL;
+  uint8_t *data=(uint8_t*)NULL;
   uint32_t scsi_status, flags_before, flags_after;
-  if(posix_memalign((void**)&cdb,32,32)!=0 ||
-     posix_memalign((void**)&data,32,96)!=0) {
-   snprintf(detail,n,"SCSI INQUIRY buffer allocation failed");
-   if(cdb) { free(cdb); }
-   if(data) { free(data); }
+  if(posix_memalign((void**)&data,32,96)!=0) {
+   snprintf(detail,n,"SCSI INQUIRY data buffer allocation failed");
    close(pass);free(frame);close(xpt);return -7;
   }
-  memset(cdb,0,32); memset(data,0,96);
-  cdb[0]=0x12;             /* INQUIRY */
-  cdb[4]=96;               /* allocation length */
+  memset(data,0,96);
+  /* CAM v0x19 ccb_scsiio layout from PS5 Payload SDK v0.50:
+   * cdb_len=0xF7, cdb_io=0x100, data_ptr=0xD8, dxfer_len=0xE0.
+   * ShellCore uses the embedded CDB slot, so do not set CAM_CDB_POINTER. */
   memset(frame,0,CAM_FRAME_SIZE);
   *(uint32_t*)(frame+0x50)=0x901;          /* XPT_SCSI_IO */
-  *(uint32_t*)(frame+0x74)=0;
-  *(uint32_t*)(frame+0x40)=0;
-  *(uint64_t*)(frame+0x48)=0;
   *(uint32_t*)(frame+0xB0)=10000;          /* 10 s, ShellCore value */
   *(uint64_t*)(frame+0xD8)=(uint64_t)(uintptr_t)data;
   *(uint32_t*)(frame+0xE0)=96;
-  *(uint64_t*)(frame+0x1F0)=(uint64_t)(uintptr_t)cdb;
-  *(uint32_t*)(frame+0x1F8)=6; /* INQUIRY CDB is exactly 6 bytes; slot remains 32-byte aligned. */
-  *(uint16_t*)(frame+0x1E0)=0x0CFC;
-  *(uint8_t*)(frame+0x20A)=0x20;
-  flags_before=CAM_CDB_POINTER|CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
+  *(uint8_t*)(frame+0xF7)=6;               /* ccb_scsiio.cdb_len */
+  frame[0x100]=0x12;                      /* INQUIRY */
+  frame[0x104]=96;                        /* allocation length */
+  flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
   *(uint32_t*)(frame+0x70)=flags_before;
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
   scsi_status=*(uint32_t*)(frame+0x54);
   flags_after=*(uint32_t*)(frame+0x70);
   {
    char ccb_preview[97], cdb_actual_preview[97], data_preview[97];
-   uint64_t cdb_addr=*(uint64_t*)(frame+0x1f0);
+   uint64_t cdb_addr=(uint64_t)(uintptr_t)(frame+0x100);
    uint64_t data_addr=*(uint64_t*)(frame+0xd8);
-   uint32_t cdb_len=*(uint32_t*)(frame+0x1f8);
+   uint32_t cdb_len=*(uint8_t*)(frame+0xf7);
    uint32_t dxfer_len=*(uint32_t*)(frame+0xe0);
 
    hex_preview(ccb_preview,sizeof(ccb_preview),frame+0x50,16);
-   hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),cdb,6);
+   hex_preview(cdb_actual_preview,sizeof(cdb_actual_preview),frame+0x100,6);
    hex_preview(data_preview,sizeof(data_preview),data,32);
-   printf("INQUIRY ioctl_rc=%d errno=%d; status candidate@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
-   printf("CDB pointer=0x%llx length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
-      (unsigned long long)cdb_addr,cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
+   printf("INQUIRY ioctl_rc=%d errno=%d status@0x54=0x%08x\\n",rc,rc<0?saved:0,scsi_status);
+   printf("embedded CDB@0x100 length=%u; data pointer=0x%llx length=%u; flags before=0x%08x after=0x%08x\\n",
+      cdb_len,(unsigned long long)data_addr,dxfer_len,flags_before,flags_after);
    dump_hex("CCB status/header bytes [0x50..0x5f]",frame+0x50,0x10);
-   dump_hex("CCB transfer fields [0xd0..0xef]",frame+0xd0,0x20);
-   dump_hex("CCB CDB pointer/length fields [0x1e0..0x1ff]",frame+0x1e0,0x20);
-   dump_hex("ACTUAL CDB BUFFER (pointed memory)",cdb,6);
+   dump_hex("CCB transfer fields [0xd8..0xe3]",frame+0xd8,0x0c);
+   dump_hex("CCB CDB length and embedded CDB [0xf7..0x10f]",frame+0xf7,0x19);
+   dump_hex("ACTUAL EMBEDDED CDB",frame+0x100,6);
    dump_hex("INQUIRY response buffer",data,96);
-   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; CDBptr=0x%llx len=%u actualCDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
-      path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,(unsigned long long)cdb_addr,cdb_len,cdb_actual_preview,
+   (void)snprintf(detail,n,"CAM PASS: %s; ioctl=%d errno=%d; status@54=0x%08x; flags_before=0x%08x flags_after=0x%08x; CCB[50..5f]=%s; embeddedCDB@0x100 len=%u CDB=%s; DATAptr=0x%llx len=%u DATA[0..31]=%s",
+      path,rc,rc<0?saved:0,scsi_status,flags_before,flags_after,ccb_preview,cdb_len,cdb_actual_preview,
       (unsigned long long)data_addr,dxfer_len,data_preview);
   }
   if(rc<0 || (scsi_status&0x3fU)!=1U) {
-   free(cdb);free(data);close(pass);free(frame);close(xpt);return -8;
+   free(data);close(pass);free(frame);close(xpt);return -8;
   }
   if(data[0]==0 && data[4]==0 && data[8]==0) {
    size_t used=strlen(detail);
@@ -214,7 +207,7 @@ static int cam_discovery(char *detail, size_t n) {
    size_t used=strlen(detail);
    if(used<n) (void)snprintf(detail+used,n-used,"; INQUIRY peripheral=0x%02x vendor='%.8s' product='%.16s' revision='%.4s' response_len=96",data[0]&0x1fU,vendor,product,revision);
   }
-  free(cdb);free(data);
+  free(data);
  }
  close(pass);free(frame);close(xpt);return 0;
 }
