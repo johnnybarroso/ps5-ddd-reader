@@ -1,158 +1,34 @@
-# DDD Reader — comparação com ddd_pair_dump
+# DDD Reader — auditoria de evidências e comparação externa
 
-Data da análise: 2026-12-19
+Data da revisão: 2026-12-19
 
-## Escopo e fontes
+## Correção de escopo e proveniência
 
-Comparação estática entre:
+**Correção importante:** a análise anterior deste documento afirmou que os arquivos `main.c`, `Makefile` e `README.md` do repositório `earthonion/ddd_pair_dump` haviam sido fornecidos e inspecionados. Isso não ocorreu. O que havia sido compartilhado era apenas uma URL; o conteúdo-fonte desse repositório não foi recuperado nem validado nesta revisão.
 
-- Código fornecido pelo usuário do repositório `earthonion/ddd_pair_dump`: `main.c`, `Makefile` e `README.md`.
-- Implementação local `src/ddd_reader_v112.c` na branch `work/ddd-reader-v1.1.1-cam-inquiry`.
-- Evidências estáticas já registradas em `docs/DDD_STATUS_FLOW_FINDINGS.md`, referentes ao ShellCore do firmware investigado.
+Consequentemente, todas as descrições atribuídas diretamente ao código `ddd_pair_dump` nas seções antigas — incluindo chamadas `cam_fill_csio()`, sequência A3/A4, comprimentos, lógica de registro, alterações de credenciais e gravação de arquivos — ficam **não verificadas** e não devem ser usadas como evidência técnica. Esta revisão não afirma que tais detalhes correspondam ao código externo.
 
-Nenhum dos dois ELFs foi executado nesta análise. Esta nota não afirma que o transporte CAM ou a leitura do drive funcionem no console.
+Fontes efetivamente verificadas nesta linha de trabalho:
 
-## Resumo executivo
+- Fonte atual de `src/ddd_reader_v112.c` na branch indicada.
+- Headers CAM do PS5 Payload SDK v0.50, incluindo `cam_ccb.h`, `cam.h` e `scsi_pass.h`.
+- Auditoria estática Ghidra do ShellCore contida em `docs/DDD_STATUS_FLOW_FINDINGS.md` e no relatório `DDD_CAM_PATH_V2.txt` recuperado da biblioteca de arquivos da conversa.
+- Logs e artefatos do GitHub Actions. Nenhum desses itens equivale a execução do payload no console.
 
-O `ddd_pair_dump` é uma referência útil porque usa as estruturas CAM tipadas do SDK (`union ccb`, `ccb.csio` e `cam_fill_csio()`) em vez de construir todo o CCB por offsets. Seu fluxo de certificado também fornece uma implementação legível dos comandos SCSI `0xA3` e `0xA4`.
+## Conclusões válidas mantidas
 
-A principal diferença técnica é que o `ddd_pair_dump` configura um CCB SCSI com `cam_fill_csio()` e copia o CDB para `ccb.csio.cdb_io.cdb_bytes` (CDB embutido). A v1.1.2 atual constrói um buffer de 0x4E0 bytes por offsets e configura um ponteiro externo de CDB em `+0x1F0`, além de preencher manualmente campos e flags. Essa diferença deve ser resolvida por comparação com o CAM v0x19 do alvo antes de qualquer nova tentativa CAM.
+O addendum CAM v0x19 abaixo registra a comparação entre o SDK v0.50 e os offsets de CCB usados pela rotina ShellCore. Essa parte é sustentada pelos headers do SDK e pela auditoria estática disponível.
 
-## Comparação por subsistema
+Os offsets antigos `+0x1E0`, `+0x1F0`, `+0x1F8` e `+0x20A` foram incorretamente tratados em versões anteriores como campos de CDB. A implementação atual usa CDB embutido em `+0x100` e comprimento em `+0xF7`, conforme o layout do SDK v0.50.
 
-| Área | ddd_pair_dump | DDD Reader v1.1.2 | Avaliação |
-|---|---|---|---|
-| CCB | `union ccb` tipado | buffer bruto de `0x4E0` bytes | Preferir ABI tipada se os headers forem comprovadamente compatíveis com CAM v0x19 do alvo. |
-| Inicialização SCSI | `cam_fill_csio()` | stores manuais em offsets | O helper do SDK reduz erros de layout, mas não prova compatibilidade do SDK com o kernel PS5. |
-| CDB | Copiado para `cdb_io.cdb_bytes` | ponteiro externo em `+0x1F0`, comprimento em `+0x1F8` | Divergência crítica: ShellCore foi observado copiando o CDB para a área embutida; o modo ponteiro da v1.1.2 ainda não está validado. |
-| Direção | `CAM_DIR_OUT` para A3 e `CAM_DIR_IN` para A4 | `CAM_DIR_IN` para INQUIRY | Os valores devem seguir os headers do CAM v0x19. A3/A4 do dump corroboram a semântica de direção encontrada na auditoria ShellCore. |
-| Flags | `cam_fill_csio()` recebe `cam_dir | CAM_DEV_QFRZDIS` | v1.1.2 grava `0x80 | 0x10400 | 0x1` | Não transplantar o conjunto de flags sem mapear cada bit e o campo correto. |
-| Timeout | 10.000 ms passado ao helper | 10.000 ms em `+0xB0` | Valor coincide com a observação estática do ShellCore. |
-| Tamanho CCB | Definido pelo header/SDK | `CAM_FRAME_SIZE=0x4E0` | Tamanho coincide com a alocação observada no ShellCore; tamanho igual não valida os offsets. |
-| Descoberta CAM | Procura `/dev/pass0..9` | consulta `/dev/xpt0` com `CAMGETPASSTHRU` e abre caminho retornado | A v1.1.2 segue o fluxo de descoberta identificado no ShellCore. O dump oferece uma alternativa simplificada, não prova que os nós sejam equivalentes em todos os consoles. |
-| DDD ioctl | estrutura de 0x28 bytes, zera tudo | estrutura de 0x28 bytes, zera tudo | Layout declarado é compatível em tamanho e offsets observados; o primeiro dword permanece sem semântica confirmada. |
-| Certificado | executa A3/A4 e extrai 224 bytes | não executa A3/A4 | A rotina do dump é referência para etapa futura, após ABI CAM validada. |
-| Registro | tenta `GEN_REGISTER` com 224 e 240 bytes | não chama registro | Manter fora dos testes de diagnóstico; os dois formatos são tentativas do próprio projeto, não um contrato comprovado. |
+O relatório ShellCore também sustenta a descoberta de `/dev/xpt0`, o uso de `CAMGETPASSTHRU` com `XPT_GDEVLIST`, e a formação posterior do caminho `/dev/<periph_name><unit_number>`. A chamada subsequente a `FUN_0159bb10` ainda precisa de exportação específica para fechar a inicialização do CCB e os campos de caminho/dispositivo.
 
-## Achados detalhados
+## Limites
 
-### 1. Estrutura CAM tipada versus offsets manuais
-
-O código externo declara:
-
-```c
-union ccb ccb;
-memset(&ccb, 0, sizeof(ccb));
-
-cam_fill_csio(&ccb.csio, 0, NULL,
-              cam_dir | CAM_DEV_QFRZDIS,
-              CAM_TAG_ACTION_NONE,
-              data, data_len,
-              sizeof(ccb.csio.sense_data),
-              cdb_len, 10000);
-
-memcpy(ccb.csio.cdb_io.cdb_bytes, cdb, cdb_len);
-ioctl(fd, CAMIOCOMMAND, &ccb);
-```
-
-A v1.1.2, por sua vez, escreve diretamente em `frame+0x50`, `+0x70`, `+0xB0`, `+0xD8`, `+0xE0`, `+0x1E0`, `+0x1F0`, `+0x1F8` e `+0x20A`.
-
-A auditoria ShellCore já mapeou parte desses campos e observou que o helper interno configura um CDB de 12 bytes na área embutida. Isso torna necessário verificar, no header exato CAM v0x19 usado pelo SDK, a posição e o significado de cada membro de `ccb_scsiio`, incluindo o union do CDB e os flags de CDB pointer. Não se deve assumir que um header de versão CAM diferente mantém offsets idênticos.
-
-### 2. Direção dos dados e comandos A3/A4
-
-O código externo chama:
-
-- A3 com `CAM_DIR_OUT` e buffer de 20 bytes, enviando dados ao drive.
-- A4 com `CAM_DIR_IN` e buffer de 228 bytes, recebendo a resposta.
-
-A auditoria estática do ShellCore também identificou A3 como transferência data-out de 20 bytes e A4 como data-in de 0xE4 bytes, com marcador de resposta e certificado de 0xE0 bytes.
-
-Essa concordância é forte evidência de que a sequência e os comprimentos foram reproduzidos de forma coerente. Ainda não é evidência de que o código externo seja seguro ou compatível para execução no firmware do usuário.
-
-### 3. Envelope DDD de 0x28 bytes
-
-O código externo define:
-
-```c
-struct ddd_ioctl {
-    uint8_t  pad[4];
-    int32_t  in_size;
-    uint8_t *in_buf;
-    int32_t  out_size;
-    uint8_t *out_buf;
-    uint32_t status;
-    uint32_t pad2;
-};
-```
-
-Em x86-64, o tamanho esperado é 0x28 bytes, com o alinhamento do ponteiro após o campo de 32 bits em `+0x10`. Isso corresponde ao envelope observado na auditoria ShellCore:
-
-- `+0x00`: primeiro dword sem significado/valor confirmado;
-- `+0x04`: tamanho de entrada;
-- `+0x08`: ponteiro de entrada;
-- `+0x10`: tamanho de saída;
-- `+0x14`: padding de alinhamento;
-- `+0x18`: ponteiro de saída;
-- `+0x20`: resultado do driver;
-- `+0x24`: padding final.
-
-Ambos os códigos zeram a estrutura inteira. Isso demonstra uma escolha comum de implementação, não que o primeiro dword deva ser zero. A evidência de call-sites do ShellCore mostra que esse primeiro dword não é explicitamente atribuído nos pontos auditados. A semântica deve continuar marcada como desconhecida.
-
-### 4. Fluxo DDD implementado pelo dump
-
-O programa externo:
-
-1. obtém nonce com `0xC0284401`;
-2. envia nonce ao drive por A3 e recebe certificado por A4;
-3. tenta `0xC0284402` com certificado de 224 bytes e, em caso de falha, certificado+nonce de 240 bytes;
-4. consulta `0xC0284406` primeiro sem certificado e depois com certificado+nonce.
-
-A auditoria ShellCore confirma a existência das quatro operações relevantes no fluxo de pairing, mas também indica que a consulta básica de status pode seguir com certificado NULL e comprimento zero quando a extração falha. Portanto, CAM não precisa ser a primeira etapa de um diagnóstico isolado do status.
-
-O dump também define `DDD_CHECK_REGISTER` (`0xC0284403`), mas não chama essa constante no código fornecido. Não há implementação de restauração de dados de pairing.
-
-### 5. Alterações de credenciais no programa externo
-
-Antes de abrir `/dev/ddd`, o programa chama `kernel_set_ucred_authid()`, `kernel_get_ucred_caps()`, `kernel_set_ucred_caps()` e `setuid(0)`. Isso faz parte do comportamento do código externo e não deve ser copiado para a v1.1.2 sem necessidade técnica comprovada e revisão separada.
-
-## Problemas e riscos identificados no código externo
-
-1. A estrutura DDD é zerada integralmente, inclusive o primeiro dword ainda não explicado pela análise do ShellCore.
-2. `ddd_call()` considera qualquer retorno de `ioctl` diferente de zero como falha; isso é uma convenção de tratamento do programa, não documentação completa do contrato do driver.
-3. O resultado de `write()` ao salvar dumps não é validado quanto a escrita parcial ou erro.
-4. A rotina tenta dois formatos diferentes de entrada para `GEN_REGISTER`; isso deve ser tratado como experimentação, não como especificação.
-5. O código altera credenciais/capacidades do processo.
-6. O programa salva nonce, certificado e requisição em arquivos locais. Esses artefatos podem conter material sensível de pairing.
-
-## Decisões para o DDD Reader
-
-### Fazer agora — somente análise e documentação
-
-- Usar os headers CAM v0x19 do SDK como referência e confrontá-los membro a membro com os offsets derivados do ShellCore.
-- Identificar se o SDK incluído no workflow usa CAM v0x19 ou outra versão.
-- Documentar a diferença entre CDB embutido e CDB por ponteiro.
-- Preservar o probe v1.1.2-R separado: ele não executa operações de dispositivo e serve apenas para isolar a estabilidade básica do payload.
-
-### Não fazer nesta revisão
-
-- Não substituir os offsets da v1.1.2 por `cam_fill_csio()` sem confirmar a versão e layout dos headers.
-- Não copiar a sequência A3/A4 para um ELF de teste.
-- Não chamar `GEN_REGISTER`, `CHECK_REGISTER` ou operações de exclusão.
-- Não executar o ELF do repositório externo.
-- Não enviar novo payload CAM ao console nesta fase.
-
-## Próxima porta de validação
-
-Antes de qualquer alteração executável na CAM v1.1.2, obter e comparar:
-
-1. `cam/cam.h`, `cam/cam_ccb.h` e `cam/scsi/scsi_pass.h` do SDK efetivamente usado no build;
-2. a versão CAM declarada nesses headers;
-3. `offsetof`/tamanhos dos membros relevantes de `union ccb` e `ccb_scsiio`;
-4. o resultado dessa comparação com os offsets de ShellCore já documentados.
-
-Somente após essa comparação será possível decidir se a implementação tipada pode substituir o CCB bruto. Mesmo com compilação bem-sucedida, a compatibilidade de runtime e o funcionamento físico do drive continuarão sem confirmação até testes controlados no hardware.
-
+- Não foi feita inspeção direta do código-fonte externo `ddd_pair_dump`.
+- A compatibilidade nominal CAM v0x19 não comprova identidade completa do ABI do kernel PS5 com todos os detalhes do header upstream.
+- Nenhum IOCTL, CCB, comando SCSI ou operação de pairing foi executado durante esta revisão.
+- Não há validação física de reconhecimento do leitor ou leitura de disco.
 
 ## Addendum — confirmação do CAM v0x19 do SDK e correção do CDB (2026-12-19)
 
