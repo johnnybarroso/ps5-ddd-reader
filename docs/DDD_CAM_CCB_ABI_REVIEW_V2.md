@@ -357,3 +357,31 @@ The source also contained three diagnostic format strings with a double-escaped 
 **Current branch HEAD after the formatting-only follow-up: build pending.** The inspected ELF belongs to `ec1adcb`, not to `a91bbd6`. Do not substitute the previous ELF for the next commit's artifact.
 
 **Runtime/console gate: NOT CLEARED.** No PS5 execution or physical disc-read result is established by this static review. The prior abrupt console shutdown remains unresolved.
+
+
+## Follow-up commit a91bbd6 — formatting fix build and artifact audit
+
+Source commit: `a91bbd691a9b2b012e653d62666220cbd979d377`
+Source blob: `827ca49b75126d3546af6e8c9da141fbe01c8207`
+GitHub Actions run #197: `50487777523`, conclusion `success`
+Build job: `155783519395`, all steps including ELF build and artifact upload passed.
+Artifact ID: `17310280136`
+Artifact ZIP SHA-256: `007ba271fb2a4aed89720dc75a71534322d742ca260a8b25fbd4f025adf38504`
+Extracted `DDD_Reader_v1.1.2.elf`: 111,632 bytes.
+ELF SHA-256: `e13704e64b983ff5501bfca05a9894ad95673b25575105eb74ca53ed8156f835`
+
+### Binary verification
+
+- ELF is 64-bit, little-endian, x86-64, ET_DYN/PIE, dynamically linked, and not stripped.
+- The three diagnostic format strings now contain proper newline escapes in C source, compiled to newline characters at runtime; no literal backslash-n sequences remain in those three messages.
+- Disassembly confirms the CCB writes:
+  - `sense_len=18` and `cdb_len=6` at `+0x1E0`;
+  - INQUIRY opcode `0x12` at `+0x1F0`;
+  - request flags `0x440` at `+0x70`.
+- Disassembly confirms reads of `sense_len +0x1E0`, `scsi_status +0x1E4`, and `resid +0x1E8`; the diagnostic format strings for CAM status, SCSI status, and returned `CAM_DIS_AUTODISC) are present.
+
+### Gate
+
+**Run #197 build and static artifact verification: PASS** for the formatting fix and the listed CCB field writes/reads.
+
+This audit does not prove runtime CAM acceptance, a successful SCSI INQUIRY response, or physical disc reading. The previous abrupt console shutdown remains unresolved; console execution gate stays blocked.
