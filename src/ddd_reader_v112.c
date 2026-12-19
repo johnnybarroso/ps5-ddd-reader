@@ -267,7 +267,7 @@ int main(void)
 
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
     printf("CAM discovery: %s\n", cam_detail);
-    printf("RESULT: SCSI INQUIRY attempted; physical disc reading is not yet verified; no pairing state changed.\n");
+    printf("RESULT: CAM diagnostic completed; check CAM details to confirm whether SCSI INQUIRY was submitted; physical disc reading is not yet verified; no pairing state changed.\n");
     (void)snprintf(notification, sizeof(notification), "DDD Reader v1.1.2 concluído. Status=%u (%s). CAM: %s", status, status_name(status), cam_detail);
     notify_user(notification);
     return (rc == 0) ? 0 : 1;
