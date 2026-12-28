@@ -835,7 +835,6 @@ cleanup:
 
 int main(void)
 {
-    uint64_t firmware;
     uint8_t nonce[16] = {0};
     uint32_t driver_result = 0;
     uint32_t initial_status = UINT32_MAX;
