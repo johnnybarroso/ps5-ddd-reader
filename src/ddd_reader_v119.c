@@ -284,13 +284,13 @@ static int cam_discovery(char *detail, size_t n) {
   tur_flags=CAM_DIR_NONE|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER;
   *(uint32_t*)(frame+0x70)=tur_flags;
 
-  diag_printf("[SCSI] TEST UNIT READY no-data preflight; retry_count=3 flags=0x%08x\\n",tur_flags);
+  diag_printf("[SCSI] TEST UNIT READY no-data preflight; retry_count=3 flags=0x%08x\n",tur_flags);
   dump_hex("TEST UNIT READY request header",frame+0x50,0x30);
   dump_hex("TEST UNIT READY CDB",frame+0x1F0,6);
   errno=0;
   rc=ioctl(pass,CAMIOCOMMAND,frame);
   saved=errno;
-  diag_printf("[CAM] TEST UNIT READY rc=%d errno=%d (%s)\\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
+  diag_printf("[CAM] TEST UNIT READY rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
 
   tur_status=*(uint32_t*)(frame+0x54);
   tur_scsi_status=frame[0x1E4];
@@ -300,7 +300,7 @@ static int cam_discovery(char *detail, size_t n) {
   tur_retry_after=*(uint32_t*)(frame+0x40);
   memcpy(tur_sense,frame+0xE4,sizeof(tur_sense));
 
-  diag_printf("[SCSI] TEST UNIT READY result: CAM_status=0x%08x masked=0x%02x SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u retry_count_after=%u\\n",
+  diag_printf("[SCSI] TEST UNIT READY result: CAM_status=0x%08x masked=0x%02x SCSI_status=0x%02x sense_len=%u sense_resid=%u resid=%u retry_count_after=%u\n",
     tur_status,tur_status&0x3fU,tur_scsi_status,tur_sense_len,tur_sense_resid,tur_resid,tur_retry_after);
   dump_hex("TEST UNIT READY sense data",tur_sense,sizeof(tur_sense));
   dump_hex("TEST UNIT READY response header",frame+0x50,0x30);
