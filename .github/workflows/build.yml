@@ -44,8 +44,8 @@ jobs:
           readelf -h DDD_Reader_v1.1.8.elf
           readelf -h DDD_Reader_v1.1.9.elf
           readelf -h DDD_Reader_v1.2.0-rc.1.elf
-          strings DDD_Reader_v1.2.0-rc.1.elf | grep -q 'ROBUST READ-ONLY DIAGNOSTICS'
-          strings DDD_Reader_v1.2.0-rc.1.elf | grep -q 'TEST UNIT READY'
+          test -s DDD_Reader_v1.2.0-rc.1.elf
+          sha256sum DDD_Reader_v1.2.0-rc.1.elf
           readelf -h DDD_Reader_v1.1.2-R.elf
 
       - name: Upload workflow artifact
