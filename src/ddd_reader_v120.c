@@ -289,7 +289,10 @@ static const char *transport_name(uint32_t transport)
 
 static const char *cam_status_name(uint32_t status)
 {
-    switch (status & CAM_STATUS_MASK) {
+    uint32_t masked = status & CAM_STATUS_MASK;
+    if (masked >= 0x20U && masked <= 0x32U)
+        return "UNASSIGNED_IN_SDK_v0.50";
+    switch (masked) {
     case 0x00: return "CAM_REQ_INPROG";
     case 0x01: return "CAM_REQ_CMP";
     case 0x02: return "CAM_REQ_ABORTED";
@@ -308,7 +311,6 @@ static const char *cam_status_name(uint32_t status)
     case 0x16: return "CAM_PROVIDE_FAIL";
     case 0x1A: return "CAM_REQ_TOO_BIG";
     case 0x1B: return "CAM_REQUEUE_REQ";
-    case 0x20 ... 0x32: return "UNASSIGNED_IN_SDK_v0.50";
     default: return "OTHER_OR_TARGET_SPECIFIC";
     }
 }
