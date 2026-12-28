@@ -287,7 +287,7 @@ static int cam_discovery(char *detail, size_t n) {
    * This build isolates whether the lane swap caused XPT_SCSI_IO status 0x2A. */
   *(uint64_t*)(frame+0x60)=path_tuple_60;
   *(uint64_t*)(frame+0x68)=path_tuple_68;
-  diag_printf("[SCSI] using raw Path Inquiry tuple: path_id=%u target_id=%u lun=%llu\\n",
+  diag_printf("[SCSI] using raw Path Inquiry tuple: path_id=%u target_id=%u lun=%llu\n",
               (uint32_t)path_tuple_60,(uint32_t)(path_tuple_60>>32),
               (unsigned long long)path_tuple_68);
   *(uint32_t*)(frame+0x50)=0x901;          /* XPT_SCSI_IO */
