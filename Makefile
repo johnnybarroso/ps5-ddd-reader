@@ -16,11 +16,12 @@ DDD_V111_ELF := DDD_Reader_v1.1.1.elf
 DDD_V112_ELF := DDD_Reader_v1.1.2.elf
 DDD_V113_ELF := DDD_Reader_v1.1.3.elf
 DDD_V114_ELF := DDD_Reader_v1.1.4.elf
+DDD_V115_ELF := DDD_Reader_v1.1.5.elf
 DDD_V112R_ELF := DDD_Reader_v1.1.2-R.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V112R_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V115_ELF) $(DDD_V112R_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -49,11 +50,14 @@ $(DDD_V113_ELF): src/ddd_reader_v113.c
 $(DDD_V114_ELF): src/ddd_reader_v114.c
 	$(CC) $(CFLAGS) -o $@ $<
 
+$(DDD_V115_ELF): src/ddd_reader_v115.c
+	$(CC) $(CFLAGS) -o $@ $<
+
 $(DDD_V112R_ELF): src/ddd_reader_v112r.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 clean:
-	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V112R_ELF)
+	rm -f DDD_Probe_v0.1.0.elf DDD_Status_v0.3.0.elf $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V115_ELF) $(DDD_V112R_ELF)
 
 test: $(ELF)
 	$(PS5_DEPLOY) -h $(PS5_HOST) -p $(PS5_PORT) $^
