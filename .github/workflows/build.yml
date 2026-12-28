@@ -46,15 +46,7 @@ jobs:
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DDD_Reader_v1.1.2-R_Stability_Bundle
-          path: |
-            DDD_Offline_Readiness_v0.4.0.elf
-            DDD_Sony_Online_Pairing_v0.1.0.elf
-            DDD_Sony_Online_Pairing_v0.2.0.elf
-            DDD_Reader_v1.1.0.elf
-            DDD_Reader_v1.1.1.elf
-            DDD_Reader_v1.1.2.elf
-            DDD_Reader_v1.1.3.elf
-            DDD_Reader_v1.1.2-R.elf
+          name: DDD_Reader_v1.1.3_ELF
+          path: DDD_Reader_v1.1.3.elf
           if-no-files-found: error
           retention-days: 90
