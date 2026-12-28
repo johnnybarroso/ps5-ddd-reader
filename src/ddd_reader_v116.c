@@ -240,7 +240,7 @@ static int cam_discovery(char *detail, size_t n) {
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  saved=errno;
  diag_printf("[CAM] Get Device Type rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
- diag_printf("[CAM] checkpoint: Get Device Type ioctl returned; bounded capture follows\\n");
+ diag_printf("[CAM] checkpoint: Get Device Type ioctl returned; bounded capture follows\n");
  dump_hex("CAM Get Device Type response status",frame+0x50,0x20);
  dump_hex("CAM Get Device Type response identification",frame+0xC4,0x48);
  dump_hex("CAM Get Device Type response extended identity",frame+0x1D8,0x30);
@@ -295,7 +295,7 @@ static int cam_discovery(char *detail, size_t n) {
   frame[0x1F4]=96;                        /* allocation length */
   flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER; /* ShellCore generic helper base flags + CAM_DIR_IN */
   *(uint32_t*)(frame+0x70)=flags_before;
-  diag_printf("[SCSI] checkpoint: INQUIRY CCB prepared; flags=0x%08x\\n",flags_before);
+  diag_printf("[SCSI] checkpoint: INQUIRY CCB prepared; flags=0x%08x\n",flags_before);
  dump_hex("SCSI INQUIRY request header",frame+0x50,0x30);
  dump_hex("SCSI INQUIRY request transfer",frame+0xD8,0x0C);
  dump_hex("SCSI INQUIRY request control and CDB",frame+0x1E0,0x16);
