@@ -283,13 +283,9 @@ static int cam_discovery(char *detail, size_t n) {
   /* CAM_PASS_ERR_RECOVER requires an explicit retry_count. */
   retry_count_before=3;
   *(uint32_t*)(frame+0x40)=retry_count_before; /* ccb_hdr.retry_count */
-  diag_printf("[SCSI] CAM_PASS_ERR_RECOVER retry_count=%u\\n",retry_count_before);
-  /* Preserve the Path Inquiry path/target/LUN tuple without swapping its lanes.
-   * v1.1.7 is a controlled test against the lane-swapped SCSI request in v1.1.6. */
-  /* Use the exact Path Inquiry tuple as returned by CAM.
-   * v1.1.6 swapped the path_id and target_id lanes; the Get Device
-   * Type response normalizes these fields back to path_id=1,target_id=0.
-   * This build isolates whether the lane swap caused XPT_SCSI_IO status 0x2A. */
+  diag_printf("[SCSI] CAM_PASS_ERR_RECOVER retry_count=%u\n",retry_count_before);
+  /* Preserve the discovered tuple in the user CCB for diagnostics.
+   * The pass peripheral may bind the submitted CCB to its own kernel path. */
   *(uint64_t*)(frame+0x60)=path_tuple_60;
   *(uint64_t*)(frame+0x68)=path_tuple_68;
   diag_printf("[SCSI] using raw Path Inquiry tuple: path_id=%u target_id=%u lun=%llu\n",
@@ -345,6 +341,7 @@ static int cam_discovery(char *detail, size_t n) {
    dump_hex("CCB embedded CDB [0x1f0..0x1f5]",frame+0x1F0,6);
    dump_hex("ACTUAL EMBEDDED CDB",frame+0x1F0,6);
    dump_hex("INQUIRY response buffer",data,96);
+   dump_hex("SCSI CCB retry_count response [0x40..0x43]",frame+0x40,4);
    dump_hex("SCSI INQUIRY response status",frame+0x50,0x30);
  dump_hex("SCSI INQUIRY response transfer",frame+0xD8,0x0C);
  dump_hex("SCSI INQUIRY response control and CDB",frame+0x1E0,0x16);
