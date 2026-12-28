@@ -125,26 +125,26 @@ static int ddd_query(uint32_t cmd, void *out, uint32_t out_len,
     a.output_size = (int32_t)out_len;
     a.output_buffer = out;
 
-    diag_printf("[DDD] open /dev/ddd; ioctl=0x%08x output_size=%u output_ptr=%p\\n",
+    diag_printf("[DDD] open /dev/ddd; ioctl=0x%08x output_size=%u output_ptr=%p\n",
                 cmd, out_len, out);
     fd = open("/dev/ddd", O_RDWR);
     if (fd < 0) {
         *sys_errno = errno;
-        diag_printf("[DDD] open failed: errno=%d (%s)\\n", *sys_errno, strerror(*sys_errno));
+        diag_printf("[DDD] open failed: errno=%d (%s)\n", *sys_errno, strerror(*sys_errno));
         return -1;
     }
-    diag_printf("[DDD] open success fd=%d\\n", fd);
+    diag_printf("[DDD] open success fd=%d\n", fd);
     errno = 0;
     rc = ioctl(fd, cmd, &a);
     *sys_errno = rc < 0 ? errno : 0;
     *driver_result = a.driver_result;
     diag_printf("[DDD] ioctl end rc=%d errno=%d (%s) driver_result=0x%08x "
-                "arg={in_size=%d in_ptr=%p out_size=%d out_ptr=%p}\\n",
+                "arg={in_size=%d in_ptr=%p out_size=%d out_ptr=%p}\n",
                 rc, *sys_errno, *sys_errno ? strerror(*sys_errno) : "none",
                 *driver_result, a.input_size, a.input_buffer, a.output_size, a.output_buffer);
     dump_hex("DDD ioctl output buffer", (const uint8_t *)out, out_len);
     if (close(fd) < 0)
-        diag_printf("[DDD] close fd=%d failed: errno=%d (%s)\\n", fd, errno, strerror(errno));
+        diag_printf("[DDD] close fd=%d failed: errno=%d (%s)\n", fd, errno, strerror(errno));
     return rc;
 }
 
@@ -180,11 +180,11 @@ static uint64_t swap_u32_halves(uint64_t value)
 static int cam_discovery(char *detail, size_t n) {
  int xpt=open("/dev/xpt0",O_RDWR), pass=-1, rc, saved;
  uint8_t *frame=NULL; char name[17]={0}, path[64]; uint32_t unit,gdevlist_status,gdevlist_ccb_status, ccb_status, device_type_status; uint64_t path_tuple_60, path_tuple_68;
- diag_printf("[CAM] open /dev/xpt0\\n");
- if(xpt<0){saved=errno;diag_printf("[CAM] open /dev/xpt0 failed errno=%d (%s)\\n",saved,strerror(saved));snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",saved,strerror(saved));return -1;}
- diag_printf("[CAM] /dev/xpt0 opened fd=%d\\n",xpt);
- if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){diag_printf("[CAM] frame allocation failed size=0x%x alignment=32\\n",CAM_FRAME_SIZE);close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
- diag_printf("[CAM] allocated CCB frame=%p size=0x%x alignment=32\\n",(void*)frame,CAM_FRAME_SIZE);
+ diag_printf("[CAM] open /dev/xpt0\n");
+ if(xpt<0){saved=errno;diag_printf("[CAM] open /dev/xpt0 failed errno=%d (%s)\n",saved,strerror(saved));snprintf(detail,n,"open /dev/xpt0: errno=%d (%s)",saved,strerror(saved));return -1;}
+ diag_printf("[CAM] /dev/xpt0 opened fd=%d\n",xpt);
+ if(posix_memalign((void**)&frame,32,CAM_FRAME_SIZE)!=0){diag_printf("[CAM] frame allocation failed size=0x%x alignment=32\n",CAM_FRAME_SIZE);close(xpt);snprintf(detail,n,"frame allocation failed");return -1;}
+ diag_printf("[CAM] allocated CCB frame=%p size=0x%x alignment=32\n",(void*)frame,CAM_FRAME_SIZE);
  memset(frame,0,CAM_FRAME_SIZE);
  *(uint32_t*)(frame+0x50)=3;
  memcpy(frame+0xC8,"cd",3);
@@ -192,11 +192,11 @@ static int cam_discovery(char *detail, size_t n) {
  dump_hex("CAMGETPASSTHRU request CCB",frame,CAM_FRAME_SIZE);
  errno=0; rc=ioctl(xpt,CAMGETPASSTHRU,frame);
  saved=errno;
- diag_printf("[CAM] CAMGETPASSTHRU rc=%d errno=%d (%s)\\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
+ diag_printf("[CAM] CAMGETPASSTHRU rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
  dump_hex("CAMGETPASSTHRU response CCB",frame,CAM_FRAME_SIZE);
  if(rc<0){saved=errno;snprintf(detail,n,"CAMGETPASSTHRU errno=%d (%s)",saved,strerror(saved));free(frame);close(xpt);return -2;}
  gdevlist_ccb_status=*(uint32_t*)(frame+0x54);
- diag_printf("[CAM] GDEVLIST CCB status=0x%08x masked=0x%02x status@E4=%u name='%.16s' unit=%u\\n",
+ diag_printf("[CAM] GDEVLIST CCB status=0x%08x masked=0x%02x status@E4=%u name='%.16s' unit=%u\n",
              gdevlist_ccb_status,gdevlist_ccb_status&0x3fU,*(uint32_t*)(frame+0xE4),(char*)(frame+0xC8),*(uint32_t*)(frame+0xD8));
  gdevlist_status=*(uint32_t*)(frame+0xE4);
  memcpy(name,frame+0xC8,16); unit=*(uint32_t*)(frame+0xD8);
@@ -206,18 +206,18 @@ static int cam_discovery(char *detail, size_t n) {
   free(frame);close(xpt);return -3;
  }
  snprintf(path,sizeof(path),"/dev/%.16s%u",name,unit);
- diag_printf("[CAM] discovered pass-through path=%s\\n",path);
+ diag_printf("[CAM] discovered pass-through path=%s\n",path);
  pass=open(path,O_RDWR);
- if(pass<0){saved=errno;diag_printf("[CAM] open %s failed errno=%d (%s)\\n",path,saved,strerror(saved));snprintf(detail,n,"discovered %s; open errno=%d (%s)",path,saved,strerror(saved));free(frame);close(xpt);return -4;}
+ if(pass<0){saved=errno;diag_printf("[CAM] open %s failed errno=%d (%s)\n",path,saved,strerror(saved));snprintf(detail,n,"discovered %s; open errno=%d (%s)",path,saved,strerror(saved));free(frame);close(xpt);return -4;}
  memset(frame,0,CAM_FRAME_SIZE); *(uint32_t*)(frame+0x50)=4;
  dump_hex("CAM Path Inquiry request CCB",frame,CAM_FRAME_SIZE);
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  saved=errno;
- diag_printf("[CAM] Path Inquiry rc=%d errno=%d (%s)\\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
+ diag_printf("[CAM] Path Inquiry rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
  dump_hex("CAM Path Inquiry response CCB",frame,CAM_FRAME_SIZE);
  if(rc<0){saved=errno;snprintf(detail,n,"Path Inquiry on %s failed: errno=%d (%s)",path,saved,strerror(saved));close(pass);free(frame);close(xpt);return -5;}
  ccb_status=*(uint32_t*)(frame+0x54);
- diag_printf("[CAM] Path Inquiry CCB status=0x%08x masked=0x%02x path_tuple60=0x%016llx path_tuple68=0x%016llx\\n",
+ diag_printf("[CAM] Path Inquiry CCB status=0x%08x masked=0x%02x path_tuple60=0x%016llx path_tuple68=0x%016llx\n",
              ccb_status,ccb_status&0x3fU,(unsigned long long)*(uint64_t*)(frame+0x60),(unsigned long long)*(uint64_t*)(frame+0x68));
  /* ShellCore FUN_0159bb10 preserves the Path Inquiry CCB header tuple:
   * qword +0x60 is lane-swapped before reuse; qword +0x68 is copied as-is. */
@@ -237,11 +237,11 @@ static int cam_discovery(char *detail, size_t n) {
  dump_hex("CAM Get Device Type request CCB",frame,CAM_FRAME_SIZE);
  errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame);
  saved=errno;
- diag_printf("[CAM] Get Device Type rc=%d errno=%d (%s)\\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
+ diag_printf("[CAM] Get Device Type rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
  dump_hex("CAM Get Device Type response CCB",frame,CAM_FRAME_SIZE);
  if(rc<0){saved=errno;snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl failed: errno=%d (%s)",path,ccb_status,saved,strerror(saved));close(pass);free(frame);close(xpt);return -6;}
  device_type_status=*(uint32_t*)(frame+0x54);
- diag_printf("[CAM] Get Device Type CCB status=0x%08x masked=0x%02x\\n",
+ diag_printf("[CAM] Get Device Type CCB status=0x%08x masked=0x%02x\n",
              device_type_status,device_type_status&0x3fU);
  if ((device_type_status & 0x3fU) != 1U) {
   snprintf(detail,n,"CAM PASS: %s; Path Inquiry CCB=0x%08x; Get Device Type ioctl returned rc=0 but CAM CCB status=0x%08x (not CAM_REQ_CMP); SCSI INQUIRY skipped",path,ccb_status,device_type_status);
@@ -263,12 +263,12 @@ static int cam_discovery(char *detail, size_t n) {
   uint8_t scsi_status_byte, sense_len, sense_resid;
   uint8_t sense_preview[18];
   if(posix_memalign((void**)&data,32,96)!=0) {
-   diag_printf("[SCSI] INQUIRY data buffer allocation failed size=96 alignment=32\\n");
+   diag_printf("[SCSI] INQUIRY data buffer allocation failed size=96 alignment=32\n");
    snprintf(detail,n,"SCSI INQUIRY data buffer allocation failed");
    close(pass);free(frame);close(xpt);return -7;
   }
   memset(data,0,96);
-  diag_printf("[SCSI] allocated response buffer=%p length=96\\n",(void*)data);
+  diag_printf("[SCSI] allocated response buffer=%p length=96\n",(void*)data);
   /* CAM v0x19 ccb_scsiio layout from PS5 Payload SDK v0.50:
    * ccb_scsiio offsets from SDK v0.50: sense_data=0xE4, sense_len=0x1E0,
    * cdb_len=0x1E1, scsi_status=0x1E4, sense_resid=0x1E5,
@@ -292,7 +292,7 @@ static int cam_discovery(char *detail, size_t n) {
   *(uint32_t*)(frame+0x70)=flags_before;
   dump_hex("SCSI INQUIRY request CCB",frame,CAM_FRAME_SIZE);
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
-  diag_printf("[CAM] SCSI INQUIRY rc=%d errno=%d (%s)\\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
+  diag_printf("[CAM] SCSI INQUIRY rc=%d errno=%d (%s)\n",rc,rc<0?saved:0,rc<0?strerror(saved):"none");
   scsi_status=*(uint32_t*)(frame+0x54);
   flags_after=*(uint32_t*)(frame+0x70);
   /* ccb_scsiio completion fields: sense_data +0xE4, sense_len +0x1E0,
@@ -374,47 +374,47 @@ int main(void)
 
     log_rc = diag_log_open(log_path, sizeof(log_path));
     if (log_rc == 0) {
-        diag_printf("============================================================\\n");
-        diag_printf("DDD Reader v1.1.4 — persistent diagnostic log\\n");
-        diag_printf("timestamp_unix=%lld pid=%ld\\n",(long long)started,(long)getpid());
-        diag_printf("log_path=%s\\n",log_path);
-        diag_printf("scope=READ_ONLY; no DDD registration, pairing writes, unpair, or firmware update\\n");
+        diag_printf("============================================================\n");
+        diag_printf("DDD Reader v1.1.4 — persistent diagnostic log\n");
+        diag_printf("timestamp_unix=%lld pid=%ld\n",(long long)started,(long)getpid());
+        diag_printf("log_path=%s\n",log_path);
+        diag_printf("scope=READ_ONLY; no DDD registration, pairing writes, unpair, or firmware update\n");
     } else {
         int log_errno = errno;
         (void)snprintf(log_path,sizeof(log_path),"LOG_OPEN_FAILED errno=%d (%s)",log_errno,strerror(log_errno));
-        diag_printf("[LOG] Could not create /data/ddd_drive/logs log: %s\\n",log_path);
+        diag_printf("[LOG] Could not create /data/ddd_drive/logs log: %s\n",log_path);
     }
 
     fw = (uint64_t)kernel_get_fw_version();
-    diag_printf("[SYSTEM] firmware_code=0x%llx expected_13.40=0x134000002\\n",
+    diag_printf("[SYSTEM] firmware_code=0x%llx expected_13.40=0x134000002\n",
                 (unsigned long long)fw);
     if (fw != 0x134000002ULL)
-        diag_printf("[SYSTEM] WARNING firmware differs from expected PS5 13.40 code\\n");
+        diag_printf("[SYSTEM] WARNING firmware differs from expected PS5 13.40 code\n");
 
     (void)snprintf(notification,sizeof(notification),
                    "DDD Reader v1.1.4 iniciado. Log: %s",log_path);
     notify_user(notification);
 
-    diag_printf("[DDD] Query nonce command=0x%08x\\n",(unsigned)DDD_GET_NONCE);
+    diag_printf("[DDD] Query nonce command=0x%08x\n",(unsigned)DDD_GET_NONCE);
     rc = ddd_query(DDD_GET_NONCE, nonce, sizeof(nonce), &driver, &e);
-    diag_printf("[DDD] Nonce result=%s ioctl=%d errno=%d driver=0x%08x\\n",
+    diag_printf("[DDD] Nonce result=%s ioctl=%d errno=%d driver=0x%08x\n",
                 rc == 0 && driver == 0 ? "PASS" : "FAIL",rc,e,driver);
     dump_hex("DDD nonce (16 bytes)",nonce,sizeof(nonce));
 
     driver = 0;
-    diag_printf("[DDD] Query pairing status command=0x%08x\\n",(unsigned)DDD_GET_PAIRING_STATUS);
+    diag_printf("[DDD] Query pairing status command=0x%08x\n",(unsigned)DDD_GET_PAIRING_STATUS);
     rc = ddd_query(DDD_GET_PAIRING_STATUS, &status, sizeof(status), &driver, &e);
     if (rc == 0 && driver == 0)
-        diag_printf("[DDD] Pairing status raw=%u name=%s\\n",status,status_name(status));
+        diag_printf("[DDD] Pairing status raw=%u name=%s\n",status,status_name(status));
     else
-        diag_printf("[DDD] Pairing status FAIL ioctl=%d errno=%d driver=0x%08x raw_status=0x%08x\\n",
+        diag_printf("[DDD] Pairing status FAIL ioctl=%d errno=%d driver=0x%08x raw_status=0x%08x\n",
                     rc,e,driver,status);
     dump_hex("DDD pairing status raw bytes",(const uint8_t *)&status,sizeof(status));
 
-    diag_printf("[CAM] ===== CAM discovery start =====\\n");
+    diag_printf("[CAM] ===== CAM discovery start =====\n");
     rc = cam_discovery(cam_detail, sizeof(cam_detail));
-    diag_printf("[CAM] discovery_rc=%d detail=%s\\n",rc,cam_detail);
-    diag_printf("[RESULT] DDD status=%u (%s); CAM_rc=%d. Device pairing state was not modified.\\n",
+    diag_printf("[CAM] discovery_rc=%d detail=%s\n",rc,cam_detail);
+    diag_printf("[RESULT] DDD status=%u (%s); CAM_rc=%d. Device pairing state was not modified.\n",
                 status,status_name(status),rc);
 
     (void)snprintf(notification,sizeof(notification),
@@ -422,8 +422,8 @@ int main(void)
                    status,status_name(status),rc,log_path);
     notify_user(notification);
 
-    diag_printf("log_complete=1\\n");
-    diag_printf("============================================================\\n");
+    diag_printf("log_complete=1\n");
+    diag_printf("============================================================\n");
     diag_log_close();
     return (rc == 0) ? 0 : 1;
 }
