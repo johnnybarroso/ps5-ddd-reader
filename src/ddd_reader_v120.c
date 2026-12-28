@@ -426,8 +426,7 @@ static void log_ccb_diff(const uint8_t *before, const uint8_t *after)
         } else {
             ++scalar_changed;
             if (printed < 48U) {
-                diag_printf("[CCB:DIFF] +0x%03zx %02x -> %02x\n",
-                            i, before[i], after[i]);
+                diag_printf("[CCB:DIFF] +0x%03zx changed (values redacted)\n", i);
                 ++printed;
             }
         }
