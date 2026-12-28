@@ -1,29 +1,70 @@
 # PS5 DDD Reader
 
-**Current versions: v0.4.0 offline readiness probe; v0.1.0 Sony network preflight.**
+**Current project state: v1.2.0-rc.1 read-only diagnostics. This is not a drive-pairing or activation release.**
 
-This repository investigates the PS5 detachable disc drive (DDD). The v0.4.0 payload:
-- opens `/dev/ddd`;
-- obtains the 16-byte nonce with IOCTL `0xC0284401`;
-- issues the read-only pairing-status query `0xC0284406` using the NULL/zero-length certificate fallback observed in ShellCore;
-- reports the driver's status and firmware code through a system notification.
+This repository investigates the PS5 detachable disc drive (DDD), its read-only status interface, and the CAM device-discovery path.
 
-The decoded status values are `PAIRED`, `PAIRED_TO_ANOTHER`, `NOT_PAIRED`, `REGISTER_INCOMPLETE`, `DELETE_INCOMPLETE`, `FACTORY_PAIRED`, and `FACTORY_PAIRED_TO_ANOTHER`.
+## Current diagnostic capabilities
 
-## Sony online preflight v0.1.0
+The v1.2.0-rc.1 payload:
 
-`DDD_Sony_Online_Pairing_v0.1.0.elf` performs DNS resolution and a TCP connection test to `www.playstation.com:443`. This is only a basic public-site reachability test. It is **not** the Sony DDD registration endpoint and does not authenticate, pair the drive, or establish that Sony accepts registration on the installed firmware. The payload contains no firmware download or update functionality.
+- queries the DDD nonce and pairing status without recording nonce bytes;
+- resolves the CD peripheral through CAM pass-through;
+- records CAM Path Inquiry and Get Device Type results;
+- compares read-only TEST UNIT READY and SCSI INQUIRY submissions with CAM error recovery disabled and enabled;
+- writes a persistent diagnostic log under `/data/ddd_drive/logs/`.
 
-## Scope and limitations
+It does **not** register or delete a drive, submit a registration response, change persistent pairing state, patch ShellCore, or update firmware.
 
-**v0.4.0 is a read-only diagnostic payload, not an activation payload.** It does not submit registration or deletion requests, generate authorization responses, modify persistent pairing state, patch ShellCore, or emulate Sony services. A successful build does not establish that the drive is paired or operational.
+## Findings from the PS5 13.40 test
 
-The registration audit found that ShellCore generates a request locally but validates a response obtained through its authenticated service path. The available analysis has not established a valid offline response or a supported offline activation procedure.
+The console log supplied for v1.2.0-rc.1 reported:
+
+- firmware code `0x13400002`;
+- DDD status `NOT_PAIRED` before and after diagnostics;
+- successful opening of `/dev/ddd`, `/dev/xpt0`, and `/dev/pass0`;
+- successful CAMGETPASSTHRU, Path Inquiry, and Get Device Type;
+- SCSI TEST UNIT READY and INQUIRY completions with CAM status `0x2A`, no valid SCSI status/sense response, and no INQUIRY data.
+
+The PS5 Payload SDK v0.50 CAM headers were checked against the CCB layout and opcode used by the diagnostic. No obvious CCB-size, `XPT_SCSI_IO` opcode, or field-offset mismatch was found. The SDK does not assign a symbolic CAM status name to `0x2A`; this project does not guess its meaning.
+
+A successful Get Device Type result is not proof that a new SCSI command reached the physical drive. The returned identity may represent CAM's already-known device information.
+
+## Official pairing requirements
+
+Sony's setup documentation says an internet connection is required to pair the disc drive and PS5 during setup:
+
+- [Sony: How to set up your disc drive for PS5 consoles](https://www.playstation.com/en-us/support/hardware/ps5-disc-drive-set-up/)
+
+The PS5 Developer Wiki describes DDD pairing as per-console/per-drive, handled by the DDD Secure Module, and requiring internet plus current system software:
+
+- [PS5 Developer Wiki: Detachable Disc Drive](https://www.psdevwiki.com/ps5/Detachable_Disc_Drive)
+
+At the time of this research (2026-12-28), public firmware reporting identified PS5 system software `26.08-14.42.00` as the latest release; the test console reports `13.40`:
+
+- [PS5 system software 26.08-14.42.00 (2026-12-16)](https://www.xtremeps3.com/2026/12/16/ps5-system-software-v26-08-14-42-00/)
+
+The version difference is a material compatibility constraint. The documented official setup path cannot be assumed to work on the tested 13.40 system software. Updating to current official software may remove access to the user's existing jailbreak environment; weigh that trade-off before updating.
+
+The repository's network preflight to `www.playstation.com:443` checks only general DNS/TCP reachability. It is not a test of the DDD registration service and does not prove that registration is available.
+
+## Release and validation policy
+
+A successful GitHub Actions build proves compilation and ELF packaging only. It does not prove physical drive communication, official registration, disc mounting, or game installation.
+
+Do not label a build as a functional pairing release until all of the following are independently verified on the target console:
+
+1. the supported official pairing flow completes;
+2. DDD status reports `PAIRED`;
+3. the drive remains paired after reboot and reconnect;
+4. physical disc insertion, identification, mounting, and installation work.
+
+Keep diagnostic, official-pairing, and any unrelated runtime-patch research separate. Do not treat a temporary runtime workaround as persistent device pairing.
 
 ## Build
 
-GitHub Actions builds the ELF using PS5 Payload SDK v0.50 and uploads the artifact. No local build environment is required.
+GitHub Actions builds with PS5 Payload SDK v0.50. No local SDK installation is required.
 
-## Validation
+## Safety and scope
 
-A successful Actions run confirms compilation only. Runtime behavior and IOCTL results must be tested on the target console. Do not treat a status notification as proof that disc playback works.
+This project currently provides read-only diagnostics. It does not implement undocumented registration responses, emulate Sony's service, bypass the pairing gate, or modify the console's persistent security state.
