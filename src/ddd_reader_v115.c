@@ -288,7 +288,7 @@ static int cam_discovery(char *detail, size_t n) {
   *(uint8_t*)(frame+0x1E1)=6;              /* ccb_scsiio.cdb_len */
   frame[0x1F0]=0x12;                      /* embedded INQUIRY CDB */
   frame[0x1F4]=96;                        /* allocation length */
-  flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER; /* no error-recovery retries requested */
+  flags_before=CAM_DIR_IN|CAM_DEV_QFRZDIS|CAM_PASS_ERR_RECOVER; /* ShellCore generic helper base flags + CAM_DIR_IN */
   *(uint32_t*)(frame+0x70)=flags_before;
   dump_hex("SCSI INQUIRY request CCB",frame,CAM_FRAME_SIZE);
   errno=0; rc=ioctl(pass,CAMIOCOMMAND,frame); saved=errno;
