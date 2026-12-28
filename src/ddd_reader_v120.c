@@ -86,6 +86,21 @@ static FILE *g_log_file;
 static uint32_t g_sequence;
 
 typedef struct {
+    char reserved[45];
+    char message[3075];
+} notify_request_t;
+
+extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
+
+static void notify_user(const char *message)
+{
+    notify_request_t req;
+    memset(&req, 0, sizeof(req));
+    (void)snprintf(req.message, sizeof(req.message), "%s", message);
+    (void)sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
+}
+
+typedef struct {
     int rc;
     int error_number;
 } ioctl_result_t;
@@ -851,14 +866,7 @@ int main(void)
 
     (void)snprintf(notification, sizeof(notification),
                    "DDD Reader v1.2.0-rc.1 started. Log: %s", log_path);
-    {
-        typedef struct { char reserved[45]; char message[3075]; } notify_request_t;
-        extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
-        notify_request_t req;
-        memset(&req, 0, sizeof(req));
-        (void)snprintf(req.message, sizeof(req.message), "%s", notification);
-        (void)sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
-    }
+    notify_user(notification);
 
     log_node_stat("/dev/ddd");
     nonce_rc = ddd_ioctl(DDD_GET_NONCE, nonce, sizeof(nonce), &driver_result);
@@ -891,14 +899,7 @@ int main(void)
     (void)snprintf(notification, sizeof(notification),
                    "DDD Reader v1.2.0-rc.1 complete. Pairing=%s. Log: %s",
                    pairing_status_name(final_status), log_path);
-    {
-        typedef struct { char reserved[45]; char message[3075]; } notify_request_t;
-        extern int sceKernelSendNotificationRequest(int, notify_request_t *, size_t, int);
-        notify_request_t req;
-        memset(&req, 0, sizeof(req));
-        (void)snprintf(req.message, sizeof(req.message), "%s", notification);
-        (void)sceKernelSendNotificationRequest(0, &req, sizeof(req), 0);
-    }
+    notify_user(notification);
 
     log_close();
     /* Exit code indicates successful diagnostic execution, not drive readiness. */
