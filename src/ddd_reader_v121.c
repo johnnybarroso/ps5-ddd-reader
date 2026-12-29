@@ -396,8 +396,8 @@ static int run_get_device_type(int pass_fd, const union ccb *path_ccb)
 
     log_event("[GDEV_TYPE] protocol=%u peripheral_type=0x%02x removable=%u vendor='%.*s' product='%.*s' revision='%.*s'",
               (unsigned)ccb.cgd.protocol,
-              ccb.cgd.inq_data.device & SID_TYPE,
-              (ccb.cgd.inq_data.device & SID_REMOVABLE) != 0,
+              SID_TYPE(&ccb.cgd.inq_data),
+              SID_IS_REMOVABLE(&ccb.cgd.inq_data),
               8, vendor, 16, product, 4, revision);
     return 0;
 }
@@ -635,7 +635,7 @@ int main(void)
     int cam_rc = -1, ata_rc = -1, gdev_rc = -1;
     int inquiry_rc = -1, tur_rc = -1, toc_rc = -1;
     union ccb path_ccb;
-    scsi_result_t tur_result;
+    scsi_result_t tur_result, inquiry_result;
     const uint8_t tur_cdb[6] = {0x00, 0, 0, 0, 0, 0};
     const uint8_t inquiry_cdb[6] = {INQUIRY, 0, 0, 0, INQUIRY_SIZE, 0};
     const uint8_t toc_cdb[10] = {0x43, 0, 0, 0, 0, 0, 0, 0,
@@ -685,12 +685,13 @@ int main(void)
                 log_event("[ATA_IDENTIFY] skipped: CAM path does not identify ATA/SATA transport");
             }
 
-            (void)run_scsi(pass_fd, &path_ccb, "SCSI_TEST_UNIT_READY",
-                           tur_cdb, sizeof(tur_cdb), 0U);
-            tur_result = run_scsi(pass_fd, &path_ccb, "SCSI_INQUIRY",
-                                   inquiry_cdb, sizeof(inquiry_cdb), INQUIRY_SIZE);
-            inquiry_rc = (tur_result.ioctl_rc >= 0 &&
-                          (tur_result.cam_status & CAM_STATUS_MASK) == CAM_REQ_CMP) ? 0 : -1;
+            tur_result = run_scsi(pass_fd, &path_ccb, "SCSI_TEST_UNIT_READY",
+                                  tur_cdb, sizeof(tur_cdb), 0U);
+            inquiry_result = run_scsi(pass_fd, &path_ccb, "SCSI_INQUIRY",
+                                      inquiry_cdb, sizeof(inquiry_cdb), INQUIRY_SIZE);
+            inquiry_rc = (inquiry_result.ioctl_rc >= 0 &&
+                          (inquiry_result.cam_status & CAM_STATUS_MASK) == CAM_REQ_CMP &&
+                          inquiry_result.scsi_status == SCSI_STATUS_OK) ? 0 : -1;
 
             {
                 scsi_result_t r = run_scsi(pass_fd, &path_ccb, "SCSI_READ_TOC",
