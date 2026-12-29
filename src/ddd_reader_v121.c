@@ -1,4 +1,7 @@
 #define _DEFAULT_SOURCE 1
+#ifndef __BSD_VISIBLE
+#define __BSD_VISIBLE 1
+#endif
 #define _POSIX_C_SOURCE 200112L
 
 /*
