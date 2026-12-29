@@ -1,6 +1,6 @@
 # PS5 DDD Reader
 
-**Current project state: v1.2.0-rc.1 read-only diagnostics. This is not a drive-pairing or activation release.**
+**Current project state: v1.2.1-rc.1 read-only drive activity diagnostics. This is not a drive-pairing or activation release.**
 
 This repository investigates the PS5 detachable disc drive (DDD), its read-only status interface, and the CAM device-discovery path.
 
@@ -15,6 +15,28 @@ The v1.2.0-rc.1 payload:
 - writes a persistent diagnostic log under `/data/ddd_drive/logs/`.
 
 It does **not** register or delete a drive, submit a registration response, change persistent pairing state, patch ShellCore, or update firmware.
+
+## v1.2.1-rc.1 — read-only drive activity diagnostics
+
+The v1.2.1-rc.1 payload adds a separate diagnostic target using the SDK's official CAM CCB types:
+
+- read-only DDD pairing-status query before and after the tests;
+- CAM pass-through discovery and Path Inquiry;
+- Get Device Type;
+- ATA IDENTIFY PACKET DEVICE (command 0xA1) to test whether the ATAPI device responds over the ATA/SATA path;
+- SCSI INQUIRY, TEST UNIT READY, and READ TOC to inspect the optical media path.
+
+The ATA identity parser logs model and firmware only; it does not log the drive serial number. Data buffers have alignment and guard checks. Logs are written to `/data/ddd_drive/logs/ddd_reader_v1.2.1-rc1_<timestamp>_<pid>.log`.
+
+All submitted commands are read-only. No packet command that writes, erases, changes firmware, changes drive settings, or authenticates content is sent. The payload does not change pairing state, patch kernel/ShellCore, bypass AACS, or mount a disc by force.
+
+Interpretation:
+- ATA IDENTIFY success means the drive answered a device-identification command; it does not prove a disc can be read.
+- SCSI INQUIRY success means the optical SCSI interface answered an identification command.
+- TEST UNIT READY and READ TOC help distinguish a ready drive, absent media, and an inaccessible media path.
+- A successful build is not a hardware test. Runtime behavior must be confirmed with the console log.
+
+See [v1.2.1 diagnostic notes](docs/DDD_READER_V121_READ_ONLY_DRIVE_DIAGNOSTICS.md).
 
 ## Findings from the PS5 13.40 test
 
