@@ -51,11 +51,16 @@ jobs:
           strings DDD_Reader_v1.2.1-rc.1.elf | grep -q 'READ-ONLY DRIVE ACTIVITY DIAGNOSTICS'
           strings DDD_Reader_v1.2.1-rc.1.elf | grep -q 'IDENTIFY PACKET DEVICE'
           sha256sum DDD_Reader_v1.2.1-rc.1.elf
-          readelf -h DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf
-          test -s DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf
-          strings DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf | grep -q 'PROTOCOL-AWARE READ-ONLY DRIVE DIAGNOSTICS'
-          strings DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf | grep -q 'CDIOREADTOCHEADER'
-          sha256sum DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf
+          readelf -h DDD_Reader_v1.2.2-rc.1.elf
+          test -s DDD_Reader_v1.2.2-rc.1.elf
+          strings DDD_Reader_v1.2.2-rc.1.elf | grep -q 'PROTOCOL-AWARE READ-ONLY DRIVE DIAGNOSTICS'
+          strings DDD_Reader_v1.2.2-rc.1.elf | grep -q 'CDIOREADTOCHEADER'
+          sha256sum DDD_Reader_v1.2.2-rc.1.elf
+          readelf -h DDD_Reader_v1.2.3-rc.1.elf
+          test -s DDD_Reader_v1.2.3-rc.1.elf
+          strings DDD_Reader_v1.2.3-rc.1.elf | grep -q 'READ-ONLY MEDIA INSERTION MONITOR'
+          strings DDD_Reader_v1.2.3-rc.1.elf | grep -q 'MEDIA_MONITOR_TEST_UNIT_READY'
+          sha256sum DDD_Reader_v1.2.3-rc.1.elf
           readelf -h DDD_Reader_v1.1.2-R.elf
 
       - name: Upload workflow artifact
@@ -79,7 +84,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DDD_Reader_v1.2.2-rc1_PROTOCOL_AWARE_DRIVE_DIAGNOSTIC_ELF
-          path: DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.2.3-rc.1.elf
+          path: DDD_Reader_v1.2.2-rc.1.elf
           if-no-files-found: error
           retention-days: 90
       - name: Upload v1.2.3 read-only media insertion monitor
