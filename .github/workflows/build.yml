@@ -33,7 +33,7 @@ jobs:
       - name: Build ELF
         run: |
           make clean all PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
-          file DDD_Offline_Readiness_v0.4.0.elf DDD_Sony_Online_Pairing_v0.1.0.elf DDD_Sony_Online_Pairing_v0.2.0.elf DDD_Reader_v1.1.0.elf DDD_Reader_v1.1.1.elf DDD_Reader_v1.1.2.elf DDD_Reader_v1.1.7.elf DDD_Reader_v1.1.8.elf DDD_Reader_v1.1.9.elf DDD_Reader_v1.2.0-rc.1.elf DDD_Reader_v1.2.1-rc.1.elf DDD_Reader_v1.1.2-R.elf
+          file DDD_Offline_Readiness_v0.4.0.elf DDD_Sony_Online_Pairing_v0.1.0.elf DDD_Sony_Online_Pairing_v0.2.0.elf DDD_Reader_v1.1.0.elf DDD_Reader_v1.1.1.elf DDD_Reader_v1.1.2.elf DDD_Reader_v1.1.7.elf DDD_Reader_v1.1.8.elf DDD_Reader_v1.1.9.elf DDD_Reader_v1.2.0-rc.1.elf DDD_Reader_v1.2.1-rc.1.elf DDD_Reader_v1.2.2-rc.1.elf DDD_Reader_v1.1.2-R.elf
           readelf -h DDD_Offline_Readiness_v0.4.0.elf
           readelf -h DDD_Sony_Online_Pairing_v0.1.0.elf
           readelf -h DDD_Sony_Online_Pairing_v0.2.0.elf
@@ -51,6 +51,11 @@ jobs:
           strings DDD_Reader_v1.2.1-rc.1.elf | grep -q 'READ-ONLY DRIVE ACTIVITY DIAGNOSTICS'
           strings DDD_Reader_v1.2.1-rc.1.elf | grep -q 'IDENTIFY PACKET DEVICE'
           sha256sum DDD_Reader_v1.2.1-rc.1.elf
+          readelf -h DDD_Reader_v1.2.2-rc.1.elf
+          test -s DDD_Reader_v1.2.2-rc.1.elf
+          strings DDD_Reader_v1.2.2-rc.1.elf | grep -q 'PROTOCOL-AWARE READ-ONLY DRIVE DIAGNOSTICS'
+          strings DDD_Reader_v1.2.2-rc.1.elf | grep -q 'CDIOREADTOCHEADER'
+          sha256sum DDD_Reader_v1.2.2-rc.1.elf
           readelf -h DDD_Reader_v1.1.2-R.elf
 
       - name: Upload workflow artifact
@@ -66,5 +71,14 @@ jobs:
         with:
           name: DDD_Reader_v1.2.1-rc1_DRIVE_ACTIVITY_DIAGNOSTIC_ELF
           path: DDD_Reader_v1.2.1-rc.1.elf
+          if-no-files-found: error
+          retention-days: 90
+
+
+      - name: Upload v1.2.2 protocol-aware drive diagnostic
+        uses: actions/upload-artifact@v4
+        with:
+          name: DDD_Reader_v1.2.2-rc1_PROTOCOL_AWARE_DRIVE_DIAGNOSTIC_ELF
+          path: DDD_Reader_v1.2.2-rc.1.elf
           if-no-files-found: error
           retention-days: 90
