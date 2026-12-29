@@ -2,7 +2,7 @@ name: Build PS5 DDD Reader
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'work/ddd-reader-v1.1.1-cam-inquiry']
     tags: ['v*']
   pull_request:
     branches: [main]
