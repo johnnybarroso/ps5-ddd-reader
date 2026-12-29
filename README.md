@@ -1,6 +1,6 @@
 # PS5 DDD Reader
 
-**Current project state: v1.2.1-rc.1 read-only drive activity diagnostics. This is not a drive-pairing or activation release.**
+**Current project state: v1.2.2-rc.1 protocol-aware read-only drive diagnostics. Hardware behavior is pending a new PS5 test; this is not a drive-pairing or activation release.**
 
 This repository investigates the PS5 detachable disc drive (DDD), its read-only status interface, and the CAM device-discovery path.
 
@@ -37,6 +37,23 @@ Interpretation:
 - A successful build is not a hardware test. Runtime behavior must be confirmed with the console log.
 
 See [v1.2.1 diagnostic notes](docs/DDD_READER_V121_READ_ONLY_DRIVE_DIAGNOSTICS.md).
+
+## v1.2.2-rc.1 — protocol-aware optical-drive diagnostics
+
+The v1.2.2-rc.1 payload corrects protocol selection and expands read-only checks:
+
+- Uses the target protocol returned by CAM Get Device Type to select ATA versus SCSI commands. The controller's ATA/SATA transport is no longer treated as proof that the target device itself uses the ATA protocol.
+- Sends ATA IDENTIFY only when Get Device Type reports `PROTO_ATA`.
+- Sends SCSI INQUIRY, TEST UNIT READY, and READ TOC only when the target protocol is `PROTO_SCSI` or `PROTO_ATAPI`.
+- Opens `/dev/cd0` read-only and performs `CDIOCCAPABILITY` and `CDIOREADTOCHEADER` queries to test the optical device's native CD interface independently of the CAM pass-through CCB path.
+- Decodes fixed and descriptor-format SCSI sense data. A valid CHECK CONDITION is recorded as evidence that the target responded; NOT READY / ASC `0x3A` is classified as no medium, rather than as a transport failure.
+- Keeps the before/after DDD pairing-status checks and persistent logging.
+
+The previous PS5 log reported `PATH_INQ protocol=PROTO_ATA` but `GET_DEVICE_TYPE protocol=2`. In SDK v0.50, protocol value 2 is `PROTO_SCSI`; therefore the earlier build's ATA IDENTIFY selection was based on the controller path rather than the target device protocol. The new payload corrects this selection.
+
+The new `CDIO` probes are metadata/capability queries only. No tray, disc, firmware, pairing, or security state is changed. The code does not attempt to interpret CAM status `0x2A` as a known FreeBSD status; it remains an unmapped value pending PS5-specific evidence.
+
+See [v1.2.2 diagnostic notes](docs/DDD_READER_V122_PROTOCOL_AWARE_DIAGNOSTICS.md).
 
 ## Findings from the PS5 13.40 test
 
