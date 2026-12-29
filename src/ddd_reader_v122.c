@@ -751,7 +751,7 @@ int main(void)
     int log_rc, xpt_fd = -1, pass_fd = -1;
     int ddd_before_rc, ddd_after_rc;
     int cam_rc = -1, ata_rc = -1, gdev_rc = -1;
-    int inquiry_rc = -1, tur_rc = -1, toc_rc = -1;
+    int tur_rc = -1;
     int cdio_open_ok = 0, cdio_capability_ok = 0, cdio_toc_ok = 0;
     cam_proto device_protocol = PROTO_UNKNOWN;
     union ccb path_ccb;
@@ -818,9 +818,7 @@ int main(void)
                                           inquiry_cdb, sizeof(inquiry_cdb), INQUIRY_SIZE);
                 toc_result = run_scsi(pass_fd, &path_ccb, "SCSI_READ_TOC",
                                       toc_cdb, sizeof(toc_cdb), TOC_SIZE);
-                inquiry_rc = inquiry_result.command_good ? 0 : -1;
                 tur_rc = tur_result.target_responded ? 0 : -1;
-                toc_rc = toc_result.target_responded ? 0 : -1;
             } else {
                 log_event("[PROTOCOL] device protocol unavailable/unsupported; ATA/SCSI commands skipped");
                 log_event("[ATA_IDENTIFY] skipped: target protocol was not confirmed as ATA");
