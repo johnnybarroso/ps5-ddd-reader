@@ -64,7 +64,7 @@ jobs:
           readelf -h DDD_Reader_v1.2.4-rc.1.elf
           test -s DDD_Reader_v1.2.4-rc.1.elf
           strings DDD_Reader_v1.2.4-rc.1.elf | grep -q 'READ-ONLY CAM TRANSPORT DIAGNOSTICS'
-          strings DDD_Reader_v1.2.4-rc.1.elf | grep -q 'XPT_GET_TRAN_SETTINGS'
+          strings DDD_Reader_v1.2.4-rc.1.elf | grep -q 'CAM_GET_TRAN_SETTINGS'
           strings DDD_Reader_v1.2.4-rc.1.elf | grep -q 'CAM_DEVICE_STATS'
           sha256sum DDD_Reader_v1.2.4-rc.1.elf
           readelf -h DDD_Reader_v1.1.2-R.elf
