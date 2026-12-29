@@ -24,11 +24,12 @@ DDD_V119_ELF := DDD_Reader_v1.1.9.elf
 DDD_V120_RC1_ELF := DDD_Reader_v1.2.0-rc.1.elf
 DDD_V121_RC1_ELF := DDD_Reader_v1.2.1-rc.1.elf
 DDD_V122_RC1_ELF := DDD_Reader_v1.2.2-rc.1.elf
+DDD_V123_RC1_ELF := DDD_Reader_v1.2.3-rc.1.elf
 DDD_V112R_ELF := DDD_Reader_v1.1.2-R.elf
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2
 
 .PHONY: all clean test
-all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V115_ELF) $(DDD_V116_ELF) $(DDD_V117_ELF) $(DDD_V118_ELF) $(DDD_V119_ELF) $(DDD_V120_RC1_ELF) $(DDD_V121_RC1_ELF) $(DDD_V122_RC1_ELF) $(DDD_V112R_ELF)
+all: $(ELF) $(ONLINE_ELF) $(ONLINE_V020_ELF) $(DDD_V109_ELF) $(DDD_V110_ELF) $(DDD_V111_ELF) $(DDD_V112_ELF) $(DDD_V113_ELF) $(DDD_V114_ELF) $(DDD_V115_ELF) $(DDD_V116_ELF) $(DDD_V117_ELF) $(DDD_V118_ELF) $(DDD_V119_ELF) $(DDD_V120_RC1_ELF) $(DDD_V121_RC1_ELF) $(DDD_V122_RC1_ELF) $(DDD_V123_RC1_ELF) $(DDD_V112R_ELF)
 
 $(ELF): src/main.c
 	$(CC) $(CFLAGS) -o $@ $<
@@ -79,6 +80,9 @@ $(DDD_V121_RC1_ELF): src/ddd_reader_v121.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 $(DDD_V122_RC1_ELF): src/ddd_reader_v122.c
+	$(CC) $(CFLAGS) -o $@ $<
+
+$(DDD_V123_RC1_ELF): src/ddd_reader_v123.c
 	$(CC) $(CFLAGS) -o $@ $<
 
 $(DDD_V112R_ELF): src/ddd_reader_v112r.c
